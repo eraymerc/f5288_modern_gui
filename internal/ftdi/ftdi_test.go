@@ -360,8 +360,8 @@ func TestMockGuardAndADC(t *testing.T) {
 	m.SetAllowWrites(true)
 	m.Transfer([]byte{0x28, 0, 0x0B, 0x00, 0x01}) // ADC_SEL1 = TSENSE_CORE
 	m.Transfer([]byte{0x28, 0, 0x0D, 0x00, 0x81}) // OSC_EN | ADC_START
-	// conversion in progress: DONE already 1 (global, sticky) but VALUE 0
-	if rx, _ := m.Transfer(lclRegRd(0, 0x70)); rx[3] != 0x04 || rx[4] != 0 {
+	// conversion in progress: DONE 0 on the selected register only
+	if rx, _ := m.Transfer(lclRegRd(0, 0x70)); rx[3]&0x04 != 0 {
 		t.Fatalf("early read %x", rx)
 	}
 	time.Sleep(ADCConvTime(0x6B30, 1) + time.Millisecond)
@@ -525,14 +525,44 @@ func TestMockADCTimingAndAbort(t *testing.T) {
 	v := loadVectors(t)
 	m := NewMock(regTable(v))
 	m.SetAllowWrites(true)
+	m.Transfer([]byte{0x28, 0, 0x05, 0x80, 0x93}) // bias on
 	m.Transfer([]byte{0x28, 0, 0x0B, 0x00, 0x01})
+	// a first complete conversion leaves DONE=1 + a value in 0x70
 	m.Transfer([]byte{0x28, 0, 0x0D, 0x00, 0x81})
+	time.Sleep(3 * time.Millisecond)
+	rx, _ := m.Transfer(lclRegRd(0, 0x70))
+	first := int(rx[3])<<8 | int(rx[4])
+	if first&0x400 == 0 || first&0x3FF == 0 {
+		t.Fatalf("first conversion %#x", first)
+	}
+	if rx, _ := m.Transfer(lclRegRd(0, 0x0D)); rx[4] != 0x81 {
+		t.Fatalf("START self-cleared: %x", rx)
+	}
+	// next START: DONE 0 on 0x70 only, previous VALUE still visible
+	m.Transfer([]byte{0x28, 0, 0x0D, 0x00, 0x00})
+	m.Transfer([]byte{0x28, 0, 0x0D, 0x00, 0x81})
+	if rx, _ := m.Transfer(lclRegRd(0, 0x70)); int(rx[3])<<8|int(rx[4]) != first&0x3FF {
+		t.Fatalf("in progress: want DONE=0 + old value %#x, got %x", first&0x3FF, rx)
+	}
+	if rx, _ := m.Transfer(lclRegRd(0, 0x60)); rx[3]&0x04 != 0 || rx[4] != 0 {
+		t.Fatalf("unselected register touched: %x", rx)
+	}
 	m.Transfer([]byte{0x28, 0, 0x0D, 0x00, 0x00}) // restore before the end -> abort
 	time.Sleep(3 * time.Millisecond)
-	if rx, _ := m.Transfer(lclRegRd(0, 0x70)); rx[3] != 0x04 || rx[4] != 0 {
-		t.Fatalf("aborted conversion produced a value: %x", rx)
+	if rx, _ := m.Transfer(lclRegRd(0, 0x70)); rx[3]&0x04 != 0 {
+		t.Fatalf("aborted conversion set DONE: %x", rx)
 	}
-	if rx, _ := m.Transfer(lclRegRd(0, 0x7F)); rx[3] != 0x04 {
-		t.Fatalf("DONE not global: %x", rx)
+	// OSC_FREQ scaling: 40 MHz takes 2x (checked on the model's deadline,
+	// not with sleeps, so a loaded test machine cannot make it flaky)
+	m.Transfer([]byte{0x28, 0, 0x0D, 0x01, 0x81}) // OSC_FREQ=1, OSC_EN, START
+	m.mu.Lock()
+	left := time.Until(m.chips[0].convEnd)
+	m.mu.Unlock()
+	if left < 2*ADCConvTime(0x6B30, 1)-200*time.Microsecond || left > 2*ADCConvTime(0x6B30, 1) {
+		t.Fatalf("40 MHz conversion time %v", left)
+	}
+	time.Sleep(2*ADCConvTime(0x6B30, 1) + time.Millisecond)
+	if rx, _ := m.Transfer(lclRegRd(0, 0x70)); rx[3]&0x04 == 0 {
+		t.Fatalf("40 MHz never finished: %x", rx)
 	}
 }

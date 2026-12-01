@@ -11,7 +11,8 @@ const hasWailsHints = () => typeof window !== "undefined" && !!(window.runtime |
 
 let mock = null;
 let mode = "pending"; // "wails" | "mock"
-let lastStatus = { connected: false, device: null, chip: null, writesArmed: false, txAllowed: false, confirmEveryWrite: false };
+const MCP0 = { level: "off", clients: 0, txExpiresAt: null, lastCall: null };
+let lastStatus = { connected: false, device: null, chip: null, writesArmed: false, txAllowed: false, confirmEveryWrite: false, mcp: { ...MCP0 } };
 let confirmHook = null; // async (description) => bool ; set by the UI
 
 const safeStore = {
@@ -45,7 +46,9 @@ async function raw(name, ...args) {
 const nClass = (c) => ({ class: (c && c.class) || "write", reasons: arr(c && c.reasons) });
 const nWrite = (r) => ({ ok: !!(r && r.ok), class: nClass(r && r.class), error: (r && r.error) || "" });
 const nStatus = (s) => {
-  lastStatus = { connected: !!s?.connected, device: s?.device || null, chip: s?.chip || null, writesArmed: !!s?.writesArmed, txAllowed: !!s?.txAllowed, confirmEveryWrite: !!s?.confirmEveryWrite };
+  const m = s?.mcp || {};
+  lastStatus = { connected: !!s?.connected, device: s?.device || null, chip: s?.chip || null, writesArmed: !!s?.writesArmed, txAllowed: !!s?.txAllowed, confirmEveryWrite: !!s?.confirmEveryWrite,
+    mcp: { level: m.level || "off", clients: int(m.clients), txExpiresAt: m.txExpiresAt == null ? null : Number(m.txExpiresAt), lastCall: m.lastCall || null } };
   return { ...lastStatus };
 };
 const nReg = (r) => ({ ...r, fields: arr(r.fields) });
@@ -92,6 +95,10 @@ export const api = {
   setWritesArmed: async (on) => nStatus(await raw("SetWritesArmed", !!on)),
   setTxAllowed: async (on) => nStatus(await raw("SetTxAllowed", !!on)),
   setConfirmEveryWrite: async (on) => nStatus(await raw("SetConfirmEveryWrite", !!on)),
+  // MCP (AI access) - level changes only ever come from this UI
+  setMcpLevel: async (level) => nStatus(await raw("SetMcpLevel", String(level))),
+  stopAI: async () => nStatus(await raw("StopAI")),
+  mcpConfirm: (id, ok) => raw("McpConfirm", String(id), !!ok),
   classifyWrite: async (addr, value) => nClass(await raw("ClassifyWrite", int(addr), int(value) & 0xffff)),
 
   // registers

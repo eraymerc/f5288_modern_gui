@@ -90,7 +90,7 @@ The pin actions (STRB/RESETB/LNASW) go through the same lock and confirm.
 
 The sensor helpers first check MBIAS_EN (0x05 bit 0); with the bias off they return `F5288_ERR_BIAS_OFF` and write nothing.
 Measurement: ADC_CTRL ← 0, sensor enables, 1 ms settle, select + START, then wait `2 × f5288_adc_conv_us(ADC_CLK, n) + 200 µs` via `delay_us`, read, restore (START cleared).
-DONE (bit 10) is global and sticky on this silicon, so only the wait is trusted; DONE=1 with VALUE=0 returns `F5288_ERR_ADC_NODATA`.
+DONE (bit 10) is per channel: START clears it on the selected result registers, which keep showing the previous value until the conversion ends (~1 ms at 80 MHz with ADC_CLK 0x6B30); START does not self-clear. The library waits first, then requires DONE=1, and never returns a value with DONE=0 (`F5288_ERR_TIMEOUT`). DONE=1 with VALUE=0 returns `F5288_ERR_ADC_NODATA`.
 `f5288_standby` reports bias on with no polarization active (V_EN/H_EN set and any ENV/ENH block enabled).
 The sensor helpers save the previous values of 0x06, 0x07, 0x0B, 0x0C and 0x0D and restore them afterwards.
 This differs from the datasheet, whose procedure writes fixed "off" values.
@@ -154,7 +154,7 @@ The Python implementation in `eval_board/` is hardware-verified. `tools/export_v
 - **Registers:** all 114 registers against `registers.py` (offset, name, default, readable, writable mask, field count), and the fields of each register must tile 16 bits exactly.
 - **Write path:** the device policy is tested against a mock port (locked by default, forbidden, TX gating, single confirm, cancel, correction bits kept, sensors restore registers). The gain tables and the beam math are also checked: λ/2 at 28 GHz, 30° gives codes {0,48,32,16}, and the inverse is within 1.5° for −60…60°.
 
-Current result: `f5288_lib tests: 8877 checks, 0 failed`.
+Current result: `f5288_lib tests: 8882 checks, 0 failed`.
 
 `make regen-check` regenerates `f5288_regs_table.c` from `registers.py` and diffs it, so the table cannot drift.
 

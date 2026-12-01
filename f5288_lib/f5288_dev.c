@@ -361,11 +361,13 @@ uint32_t f5288_adc_conv_us(uint16_t adc_clk, unsigned nch)
     return (cycles + 59u) / 60u;
 }
 
-/* Read an ADC result after the conversion time has elapsed.  On this silicon
- * DONE (bit 10, 8.59) is a global sticky status (read-only diagnosis
- * 2026-12-01: all 32 result registers read DONE=1 while idle), so it is
- * only a sanity check: VALUE == 0 with DONE == 1 means "no conversion"
- * (F2) and is reported as F5288_ERR_ADC_NODATA. */
+/* Read an ADC result after the conversion time has elapsed.  DONE (bit 10,
+ * 8.59) is per channel (controlled ADC test 2026-12-01): a START edge clears
+ * it on the selected result registers only, which keep showing the
+ * PREVIOUS value until DONE returns to 1 (~1 ms at 80 MHz / ADC_CLK
+ * 0x6B30).  So: wait the computed time first (F1), then require DONE=1
+ * (a short extra poll), never return a value with DONE=0.  DONE=1 with
+ * VALUE=0 is reported by the callers as F5288_ERR_ADC_NODATA (F2). */
 static int adc_wait(f5288_dev_t *dev, uint8_t reg, uint16_t *value)
 {
     int tries, rc;

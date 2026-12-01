@@ -104,7 +104,7 @@ func (m *Mock) latch(c *mockChip) {
 	case r[0x0D]&1 != 0 && oldADC&1 == 0:
 		m.adcStart(c)
 	case r[0x0D]&1 == 0 && c.converting:
-		c.converting = false // START 1->0 before the end aborts (VALUE stays 0)
+		c.converting = false // START 1->0 before the end aborts (DONE stays 0)
 	}
 	c.buf = c.reg
 }
@@ -124,29 +124,34 @@ func ADCConvTime(clk uint16, nch int) time.Duration {
 	return time.Duration(cyc) * time.Second / 60e6
 }
 
-// adcStart models the real die (read-only diagnosis 2026-12-01): DONE
-// (bit 10) is global and sticky - set on all 32 result registers - while
-// the selected channels' VALUE is cleared and only filled once the
-// conversion time derived from ADC_CLK has elapsed (adcTick).
+// adcStart models the real die (controlled ADC test 2026-12-01,
+// docs/hw/adc_test_2026-12-01_log.txt): DONE (bit 10) is per channel.  A
+// START edge clears DONE only on the selected result registers, which keep
+// showing their previous VALUE while DONE=0; adcTick sets DONE=1 and the
+// new VALUE once the conversion time has elapsed.  START does not
+// self-clear.  The time scales with ADC_CTRL.OSC_FREQ (8.12): ~1 ms at
+// 80 MHz for ADC_CLK 0x6B30, ~2x at 40 MHz, ~4x at 20 MHz, never when off.
 func (m *Mock) adcStart(c *mockChip) {
 	r := &c.reg
 	c.convSel = uint32(r[0x0B])<<16 | uint32(r[0x0C])
 	nch := 0
-	for k := 0; k < 32; k++ {
-		r[0x60+k] |= 0x0400
-	}
 	for k := 0; k < 16; k++ {
 		if c.convSel&(1<<k) != 0 {
-			r[0x60+k] = 0x0400
+			r[0x60+k] &^= 0x0400
 			nch++
 		}
 		if c.convSel&(1<<(16+k)) != 0 {
-			r[0x70+k] = 0x0400
+			r[0x70+k] &^= 0x0400
 			nch++
 		}
 	}
+	osc := (r[0x0D] >> 8) & 3 // 0 = 80, 1 = 40, 2 = 20 MHz, 3 = off
+	if osc == 3 {
+		c.converting = false // no clock: DONE stays 0
+		return
+	}
 	c.converting = true
-	c.convEnd = time.Now().Add(ADCConvTime(r[0x0E], nch))
+	c.convEnd = time.Now().Add(ADCConvTime(r[0x0E], nch) << osc)
 }
 
 func (m *Mock) adcTick() {

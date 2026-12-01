@@ -114,3 +114,60 @@ Profiles
    `raw:0`, and `note` starting with `TX_OFF:` ("TX is off — power detectors measure TX output power; nothing to
    measure"). This is **information, not an error**: the UI shows a neutral info state (ⓘ, muted colour, no red,
    no toast), keeps the PD tiles at "—", and shows one info line above the PD tiles instead of per-tile errors.
+
+## MCP server (designer decisions, 2026-12-01)
+
+Goal: let Claude Code / Claude Desktop use the app as MCP tools, without ever bypassing the human's safety controls.
+
+### Transport
+- The GUI process owns the device and hosts the MCP server. No second process ever opens the FTDI device.
+- Local IPC only: Linux/macOS Unix socket `$XDG_RUNTIME_DIR/f5288-control/mcp.sock` (dir 0700, socket 0600;
+  fallback `os.UserConfigDir()/f5288-control/mcp.sock`), Windows named pipe `\\.\pipe\f5288-control-mcp-<username>`
+  with an ACL for the current user only. **No TCP port.**
+- `f5288-control mcp-bridge` (same binary, no GUI): speaks MCP over stdio and relays to the socket/pipe.
+  If the GUI is not running → MCP error "F5288 Control is not running". The bridge never opens USB.
+  - Claude Code: `claude mcp add f5288 -- <path>/f5288-control mcp-bridge`
+  - Claude Desktop: `claude_desktop_config.json` stdio entry (optionally an `.mcpb` bundle later).
+- Library: official `github.com/modelcontextprotocol/go-sdk`.
+
+### Permission levels (set ONLY from the GUI)
+| Level | Tools exposed | Also requires |
+|---|---|---|
+| `off` | server not listening | — |
+| `read` (default at every start) | read-only tools | — |
+| `write` | + write tools (no TX) | GUI "Writes armed" on |
+| `write_tx` | + TX-capable operations | GUI "Writes armed" AND "TX / PA allowed" on |
+
+Rules:
+1. No MCP tool can change the MCP level, writes-armed, tx-allowed or confirm-every-write. Raising the level needs a
+   GUI confirm dialog; lowering is one click, no dialog. A prominent "Stop AI" button sets `read` immediately.
+2. Tools not permitted at the current level are **not listed**; level changes send `notifications/tools/list_changed`.
+   The backend still enforces every rule per call (defence in depth) — the C single write path is unchanged.
+3. Grants are never persisted. `write`/`write_tx` drop back to `read` on: app restart, device disconnect, GUI
+   "Writes armed" turned off (and `write_tx` → `write` when "TX / PA allowed" is turned off), and `write_tx`
+   auto-expires after 10 minutes.
+4. "Confirm every write" applies to MCP writes too: the GUI shows the prompt; while it is pending the MCP call blocks
+   (timeout 60 s → rejected).
+5. OTP and other forbidden bits stay blocked at every level.
+6. Visibility: top-bar badge "AI: read" (neutral) / "AI can write" (amber) / "AI can enable TX" (red, with countdown);
+   every MCP-originated SPI frame is tagged `origin: "mcp"` in `spi:frame` and shown with an "MCP" tag in the log;
+   an MCP activity line shows the last tool call.
+
+### Tools (intent level; JSON results + one-line text summary)
+- read: `get_status`, `read_registers(addrs[])`, `dump_registers(compare_to_poweron?)`, `get_channels`,
+  `preview_steer(theta, phi)`, `read_lut(pol, ch, index)`, `get_register_info(addr|name)`.
+- write: `set_channel`, `set_polarization`, `steer_beam(theta, phi, pol, mode)` (mode "tx" only at `write_tx`),
+  `build_and_write_lut`, `fast_beam_step`, `program_defaults`, `read_temperature`, `read_power_detectors`,
+  `write_register(addr, value)` (runs ClassifyWrite first; class `tx` only at `write_tx`; `forbidden` always refused).
+- MCP tool annotations: `readOnlyHint` true for read tools; `destructiveHint` true for write tools.
+- Resources: `f5288://registers` (map with fields + datasheet sections), `f5288://spi-log` (last 500 frames),
+  `f5288://safety` (current level + rules).
+
+### Contract additions for the frontend
+- `Status` gains `mcp: { level: "off"|"read"|"write"|"write_tx", clients: int, txExpiresAt: number|null,
+  lastCall: { tool: string, ts: number, ok: bool } | null }`.
+- `SetMcpLevel(level) → Status` (UI shows confirm before raising), `StopAI() → Status`.
+- `SpiFrame` gains `origin: "ui"|"mcp"`.
+- Event `mcp:call` → `{ tool, args, ok, error, ts }`.
+- (accepted 2026-12-01) MCP confirm-every-write prompt: event `mcp:confirm` → `{id, tool, args, summary, ts, timeoutSec}`;
+  method `McpConfirm(id: string, ok: bool) → void`. Unanswered → rejected after `timeoutSec` (60).

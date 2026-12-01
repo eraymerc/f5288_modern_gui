@@ -142,7 +142,7 @@ func pdRead(name string, code int) SensorRead {
 
 // ReadTemperature runs datasheet 5.1.4 (needs writes armed and the master
 // bias on) and converts with T = 0.7715*D + T0.
-func (a *App) ReadTemperature() (SensorRead, error) {
+func (a *ops) ReadTemperature() (SensorRead, error) {
 	dev, err := a.device_()
 	if err != nil {
 		return SensorRead{}, err
@@ -164,7 +164,7 @@ func (a *App) ReadTemperature() (SensorRead, error) {
 // Clarification 9: if the polarization is not transmitting (read-only
 // check) no ADC is started and nothing is written; the 4 reads come back
 // valid:false with a TX_OFF: note (information, not an error).
-func (a *App) ReadPowerDetectors(pol string) ([]SensorRead, error) {
+func (a *ops) ReadPowerDetectors(pol string) ([]SensorRead, error) {
 	dev, err := a.device_()
 	if err != nil {
 		return nil, err

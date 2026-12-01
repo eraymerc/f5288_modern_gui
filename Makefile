@@ -114,6 +114,8 @@ darwin-check:
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) vet ./internal/ftdi/...
 	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 $(GO) build -o /dev/null ./internal/ftdi/
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -o /dev/null ./internal/ftdi/
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 $(GO) vet ./internal/mcpipc/
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) vet ./internal/mcpipc/
 	@echo "darwin-check OK: darwin/arm64, darwin/amd64 and windows/amd64 USB backends compile and vet clean"
 
 # ---------------------------------------------------------------- tools / tests

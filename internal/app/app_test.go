@@ -36,6 +36,15 @@ func (u *fakeUI) SaveFile(_, _, _ string) (string, error) { return u.savePath, n
 func (u *fakeUI) OpenFile(_, _ string) (string, error)    { return u.openPath, nil }
 func (u *fakeUI) Confirm(_, _ string) bool                { u.asked++; return u.confirm }
 
+func (u *fakeUI) lastEvent(name string) any {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if l := u.events[name]; len(l) > 0 {
+		return l[len(l)-1]
+	}
+	return nil
+}
+
 func (u *fakeUI) frames() []SpiFrame {
 	u.mu.Lock()
 	defer u.mu.Unlock()

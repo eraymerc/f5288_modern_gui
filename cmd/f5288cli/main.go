@@ -10,6 +10,7 @@
 //	f5288cli dump [-out file.csv] [-compare regdump.csv]
 //	f5288cli lutread <ch 1..4> <V|H> <addr>
 //	f5288cli reattach            (recovery: re-bind ftdi_sio to interface 0)
+//	f5288cli -mock mcp-serve [-socket p]  (headless MCP server, emulated chip only)
 //
 // Flags: -serial FT9EXKR7  -chip 0  -hz 1000000  -mock
 package main
@@ -26,8 +27,10 @@ import (
 	"syscall"
 	"time"
 
+	"f5288gui/internal/app"
 	"f5288gui/internal/ftdi"
 	"f5288gui/internal/lib"
+	"f5288gui/internal/mcpipc"
 )
 
 var (
@@ -37,6 +40,7 @@ var (
 	useMock = flag.Bool("mock", false, "use the emulated chip instead of hardware")
 	outPath = flag.String("out", "", "dump: CSV output path")
 	cmpPath = flag.String("compare", "", "dump: compare with a CSV dump (dump_regs.py format)")
+	sockArg = flag.String("socket", "", "mcp-serve: socket / pipe path (default: the GUI's)")
 )
 
 var (
@@ -94,6 +98,14 @@ func main() {
 		for _, d := range devs {
 			fmt.Printf("%s  %s  %s  driver=%s\n", d.Serial, d.Description, d.Path, d.Driver)
 		}
+		return
+	case "mcp-serve":
+		// Headless MCP server on the emulated chip only (tests / demos).  It
+		// refuses to run without -mock: hardware stays with the GUI.
+		if !*useMock {
+			die("mcp-serve runs on the mock only: add -mock")
+		}
+		mcpServe()
 		return
 	case "reattach":
 		s := *serial
@@ -279,4 +291,24 @@ func compare(values map[int]uint16, path string) {
 	}
 	fmt.Printf("compare with %s: %d registers, %d identical, %d differ in stable registers, %d differ in volatile (ADC/PCM data) registers\n",
 		path, n, same, diffStable, diffVolatile)
+}
+
+func mcpServe() {
+	a := app.New(nil)
+	if _, err := a.Connect("mock"); err != nil {
+		die("mock: %v", err)
+	}
+	path := *sockArg
+	if path == "" {
+		path = mcpipc.DefaultPath()
+	}
+	if err := app.StartMCP(a, path); err != nil {
+		die("MCP: %v", err)
+	}
+	fmt.Fprintln(os.Stderr, "MCP server (mock chip, level read) on", path, "- Ctrl+C to stop")
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	<-sig
+	app.StopMCP(a)
+	a.Disconnect()
 }

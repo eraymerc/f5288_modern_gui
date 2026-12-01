@@ -180,15 +180,19 @@ typedef struct {
     int xfers, writes;
     int confirm_calls, confirm_answer;
     int pins[3];
-    /* ADC model of the real die (diagnosis 2026-12-01): conversion takes
-     * the ADC_CLK-derived time; DONE (bit 10) is global and sticky, START
-     * clears VALUE of the selected channels, START 1->0 before the end
-     * aborts the conversion (VALUE stays 0). */
+    /* ADC model of the real die (controlled ADC test 2026-12-01,
+     * docs/hw/adc_test_2026-12-01_log.txt): DONE (bit 10) is per channel.
+     * A START edge clears DONE only on the selected result registers, which
+     * keep showing their previous VALUE while DONE=0; DONE returns to 1
+     * with the new VALUE after the ADC_CLK-derived conversion time.  START
+     * does not self-clear; START 1->0 before the end aborts (DONE stays 0). */
     uint32_t now_us;     /* advanced only by the port's delay_us + 1 us per frame */
     int delay_works;     /* 0 = simulate a no-op delay_us */
     int converting;
     uint32_t conv_end;
     uint32_t sel;        /* ADC_SEL1 << 16 | ADC_SEL2 at START */
+    int adc_zero;        /* 1 = conversions finish with VALUE 0 (seen on the EVB) */
+    unsigned runs;       /* conversion counter: results differ per run */
 } mock_t;
 
 /* independent re-statement of the datasheet 8.13 timing for the model */
@@ -204,10 +208,13 @@ static void mock_adc_tick(mock_t *m)
     int k;
     if (!m->converting || m->now_us < m->conv_end) return;
     for (k = 0; k < 16; k++) {
-        if (m->sel & (1u << k)) m->reg[0x60 + k] = (uint16_t)(0x0400 | ((0x60 + k) * 3));
-        if (m->sel & (1u << (16 + k))) m->reg[0x70 + k] = (uint16_t)(0x0400 | ((0x70 + k) * 3));
+        uint16_t pv = (uint16_t)(m->adc_zero ? 0 : (((0x60 + k) * 3) & 0x3FF));
+        uint16_t tv = (uint16_t)(m->adc_zero ? 0 : (((0x70 + k) * 3) & 0x3FF));
+        if (m->sel & (1u << k)) m->reg[0x60 + k] = (uint16_t)(0x0400 | pv);
+        if (m->sel & (1u << (16 + k))) m->reg[0x70 + k] = (uint16_t)(0x0400 | tv);
     }
     m->converting = 0;
+    m->runs++;
 }
 
 static void mock_delay(void *ctx, uint32_t us)
@@ -237,10 +244,9 @@ static int mock_xfer(void *ctx, const uint8_t *tx, uint8_t *rx, size_t n)
                 int k;
                 unsigned nch = 0;
                 m->sel = ((uint32_t)m->reg[0x0B] << 16) | m->reg[0x0C];
-                for (k = 0; k < 32; k++) m->reg[0x60 + k] |= 0x0400; /* DONE global + sticky */
-                for (k = 0; k < 16; k++) {
-                    if (m->sel & (1u << k)) { m->reg[0x60 + k] = 0x0400; nch++; }
-                    if (m->sel & (1u << (16 + k))) { m->reg[0x70 + k] = 0x0400; nch++; }
+                for (k = 0; k < 16; k++) { /* DONE 0 on the selected registers; VALUE kept */
+                    if (m->sel & (1u << k)) { m->reg[0x60 + k] &= (uint16_t)~0x0400u; nch++; }
+                    if (m->sel & (1u << (16 + k))) { m->reg[0x70 + k] &= (uint16_t)~0x0400u; nch++; }
                 }
                 m->converting = 1;
                 m->conv_end = m->now_us + mock_conv_us(m->reg[0x0E], nch ? nch : 1);
@@ -375,14 +381,24 @@ static void test_dev(void)
     m.reg[0x0D] = 0x0081;
     CHECK(f5288_read_temp_code(&dev, &v) == F5288_OK && v == ((0x70 * 3) & 0x3FF), "temp with START left at 1");
     CHECK(m.reg[0x0D] == 0x0080, "ADC_CTRL restored with START cleared: %04X", m.reg[0x0D]);
-    /* F1/F2: a no-op delay_us means the restore aborts the conversion; with
-     * the global sticky DONE the old code returned VALUE 0 - now NODATA */
+    /* F1: with a no-op delay_us the conversion is not finished: DONE stays
+     * 0 and the register still shows the PREVIOUS value - it must not be
+     * returned (TIMEOUT), and the restore aborts the conversion */
     m.reg[0x0D] = 0;
     m.delay_works = 0;
-    CHECK(f5288_read_temp_code(&dev, &v) == F5288_ERR_ADC_NODATA, "early restore -> NODATA");
-    CHECK(f5288_read_pdet_codes(&dev, 1, codes) == F5288_ERR_ADC_NODATA, "pdet early restore -> NODATA");
-    CHECK(m.reg[0x70] == 0x0400, "DONE sticky, VALUE 0 after abort");
+    CHECK((m.reg[0x70] & 0x3FF) != 0, "precondition: an old value is present");
+    CHECK(f5288_read_temp_code(&dev, &v) == F5288_ERR_TIMEOUT, "early restore -> TIMEOUT, no stale value");
+    CHECK(f5288_read_pdet_codes(&dev, 1, codes) == F5288_ERR_TIMEOUT, "pdet early restore -> TIMEOUT");
+    CHECK((m.reg[0x70] & 0x0400) == 0 && (m.reg[0x70] & 0x3FF) == ((0x70 * 3) & 0x3FF),
+          "per-channel DONE 0 after abort, previous VALUE kept: %04X", m.reg[0x70]);
+    CHECK((m.reg[0x7F] & 0x0400) != 0 || m.reg[0x7F] == 0, "unselected register untouched");
     m.delay_works = 1;
+    /* F2: a finished conversion with VALUE 0 (what the EVB returns today) -> NODATA */
+    m.adc_zero = 1;
+    CHECK(f5288_read_temp_code(&dev, &v) == F5288_ERR_ADC_NODATA, "DONE=1 VALUE=0 -> NODATA");
+    CHECK(f5288_read_pdet_codes(&dev, 1, codes) == F5288_ERR_ADC_NODATA, "pdet all zero -> NODATA");
+    m.adc_zero = 0;
+    CHECK(f5288_read_temp_code(&dev, &v) == F5288_OK && v == ((0x70 * 3) & 0x3FF), "normal again");
     /* no delay_us at all: refused before anything is written */
     {
         f5288_port_t nodelay = {mock_xfer, mock_gpio, NULL, &m};

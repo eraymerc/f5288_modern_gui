@@ -27,7 +27,14 @@ export function createMock(opts = {}) {
   const devices = [
     { id: "mock", kind: "mock", serial: "SIM-0001", description: "Simulated F5288 (no hardware)" },
   ];
-  const st = { connected: false, device: null, chip: null, writesArmed: false, txAllowed: false, confirmEveryWrite: false };
+  const st = { connected: false, device: null, chip: null, writesArmed: false, txAllowed: false, confirmEveryWrite: false,
+    mcp: { level: "read", clients: 0, txExpiresAt: null, lastCall: null } }; // MCP: no real server in the browser mock
+  const MCP_LV = ["off", "read", "write", "write_tx"];
+  // same downgrade rules as the Go backend (api_contract.md, MCP rule 3)
+  function mcpDown(to) {
+    if (MCP_LV.indexOf(st.mcp.level) > MCP_LV.indexOf(to)) { st.mcp.level = to; if (to !== "write_tx") st.mcp.txExpiresAt = null; }
+  }
+  setInterval(() => { if (st.mcp.level === "write_tx" && st.mcp.txExpiresAt && Date.now() >= st.mcp.txExpiresAt) { mcpDown("write"); pushStatus(); } }, 1000);
   const regs = new Map();
   function powerOn() {
     for (const r of REGMAP) regs.set(r.addr, r.default);
@@ -50,7 +57,7 @@ export function createMock(opts = {}) {
   // ---- SPI frame plumbing ---------------------------------------------------
   const chipAddr = () => (st.chip ? st.chip.address : 0);
   function frame(dir, bytes, mode, decoded, cls, blocked = false) {
-    emit("spi:frame", { ts: Date.now(), dir, hex: F.hexBytes(bytes), mode, decoded, class: cls, blocked });
+    emit("spi:frame", { ts: Date.now(), dir, hex: F.hexBytes(bytes), mode, decoded, class: cls, blocked, origin: "ui" });
   }
   const needConn = () => { if (!st.connected) throw "not connected"; };
   const regLabel = (a) => `${regDef(a) ? regDef(a).name : "REG"} @${hex2(a)}`;
@@ -187,12 +194,25 @@ export function createMock(opts = {}) {
     async Disconnect() {
       await sleep(40);
       Object.assign(st, { connected: false, device: null, chip: null, writesArmed: false, txAllowed: false });
+      mcpDown("read");
       pushStatus();
     },
     async GetStatus() { return status(); },
 
-    async SetWritesArmed(on) { needConn(); st.writesArmed = !!on; if (!on) st.txAllowed = false; pushStatus(); return status(); },
-    async SetTxAllowed(on) { needConn(); st.txAllowed = !!on; pushStatus(); return status(); },
+    async SetWritesArmed(on) { needConn(); st.writesArmed = !!on; if (!on) { st.txAllowed = false; mcpDown("read"); } pushStatus(); return status(); },
+    async SetTxAllowed(on) { needConn(); st.txAllowed = !!on; if (!on) mcpDown("write"); pushStatus(); return status(); },
+    async SetMcpLevel(level) {
+      if (!MCP_LV.includes(level)) throw `unknown MCP level "${level}"`;
+      const i = MCP_LV.indexOf(level);
+      if (i >= 2 && (!st.connected || !st.writesArmed)) throw 'MCP write access needs a connected device and "Writes armed" on';
+      if (level === "write_tx" && !st.txAllowed) throw 'MCP TX access needs "TX / PA allowed" on';
+      st.mcp.level = level;
+      st.mcp.txExpiresAt = level === "write_tx" ? Date.now() + 10 * 60 * 1000 : null;
+      if (level === "off") st.mcp.clients = 0;
+      pushStatus(); return status();
+    },
+    async StopAI() { mcpDown("read"); pushStatus(); return status(); },
+    async McpConfirm() { /* no MCP clients in the browser mock */ },
     async SetConfirmEveryWrite(on) { st.confirmEveryWrite = !!on; pushStatus(); return status(); },
     async ClassifyWrite(addr, value) { return F.classifyRegWrite(addr | 0, value & 0xffff, regDef); },
 

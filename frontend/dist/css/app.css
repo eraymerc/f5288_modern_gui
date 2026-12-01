@@ -451,3 +451,19 @@ dialog.modal::backdrop { background: rgba(10, 14, 20, .45); }
 @media (max-height: 760px) {
   .log-body { height: 170px; }
 }
+
+/* ---- MCP / AI access (top bar) ------------------------------------------ */
+.ai-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.ai-group > * { flex-shrink: 0; }
+.ai-badge { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.ai-badge svg.i { width: 14px; height: 14px; }
+.ai-badge.write { background: var(--amber-weak); border-color: var(--amber-fill); color: var(--amber); }
+.ai-badge.tx { background: var(--red-weak); border-color: var(--red-fill); color: var(--red); }
+.ai-badge .ai-cnt { font-size: 10.5px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--surface); text-align: center; }
+.ai-stop { background: var(--red-fill); border-color: var(--red-fill); color: #fff; }
+.ai-stop[hidden] { display: none; }
+.ai-last { font-size: 11.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.ai-last:empty { display: none; }
+.ai-last.bad { color: var(--red); }
+.mcp-opt.tx span:first-of-type { color: var(--red); }
+.badge.mcp { background: var(--accent-weak); color: var(--accent); font-size: 10px; padding: 0 5px; }

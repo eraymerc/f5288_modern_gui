@@ -90,7 +90,7 @@ Pin işlemleri (STRB/RESETB/LNASW) de aynı kilit ve onaydan geçer.
 
 Sensör yardımcıları önce MBIAS_EN'e (0x05 bit 0) bakar; bias kapalıysa `F5288_ERR_BIAS_OFF` döner ve hiçbir şey yazmaz.
 Ölçüm: ADC_CTRL ← 0, sensör etkinleştirme, 1 ms oturma, seçim + START, sonra `delay_us` ile `2 × f5288_adc_conv_us(ADC_CLK, n) + 200 µs` bekleme, okuma, geri yükleme (START temizlenmiş).
-Bu silikonda DONE (bit 10) global ve yapışkandır; yalnızca bekleme süresine güvenilir. DONE=1 ve VALUE=0 durumunda `F5288_ERR_ADC_NODATA` döner.
+DONE (bit 10) kanal başınadır: START yalnızca seçili sonuç register'larında DONE'u temizler; bu register'lar dönüşüm bitene kadar (80 MHz ve ADC_CLK 0x6B30 ile ≈1 ms) önceki değeri göstermeye devam eder. START kendiliğinden temizlenmez. Kütüphane önce bekler, sonra DONE=1 şartı arar ve DONE=0 iken asla değer döndürmez (`F5288_ERR_TIMEOUT`). DONE=1 ve VALUE=0 durumunda `F5288_ERR_ADC_NODATA` döner.
 `f5288_standby`, bias açıkken hiçbir polarizasyonun aktif olmadığını bildirir (V_EN/H_EN ve herhangi bir ENV/ENH blok biti).
 Sensör yardımcıları 0x06, 0x07, 0x0B, 0x0C ve 0x0D register'larının önceki değerlerini saklar ve iş bitince geri yazar.
 Bu davranış datasheet'ten farklıdır: datasheet prosedürü sabit "kapalı" değerler yazar.
@@ -154,7 +154,7 @@ PC uygulaması (Go/Wails) ── cgo ──► f5288_lib (bu klasör) ◄── 
 - **Register'lar:** 114 register'ın hepsi `registers.py` ile karşılaştırılır (offset, ad, varsayılan, okunabilirlik, yazılabilir maske, alan sayısı). Her register'ın alanları 16 biti tam olarak kaplamalıdır.
 - **Yazma yolu:** cihaz politikası sahte (mock) bir porta karşı test edilir: varsayılan kilit, yasaklı bitler, TX kapısı, tek onay, iptal, düzeltme bitlerinin korunması ve sensörlerin register'ları geri yüklemesi. Kazanç tabloları ve hüzme matematiği de kontrol edilir: 28 GHz'de λ/2, 30° için kodlar {0,48,32,16}, ters dönüşüm −60…60° aralığında 1,5° içinde.
 
-Şu anki sonuç: `f5288_lib tests: 8877 checks, 0 failed`.
+Şu anki sonuç: `f5288_lib tests: 8882 checks, 0 failed`.
 
 `make regen-check`, `f5288_regs_table.c` dosyasını `registers.py`'den yeniden üretip farkı kontrol eder. Böylece tablo zamanla kayamaz.
 

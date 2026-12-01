@@ -52,8 +52,11 @@ type App struct {
 	tx          bool
 	confirmEach bool
 	array       lib.Array
-	cal         TempCal // temperature calibration (datasheet 5.1)
-	cfgPath     string  // persisted app config (TempCal), "" = not persisted
+	cal         TempCal    // temperature calibration (datasheet 5.1)
+	mdev        *lib.Dev   // second handle on the same chip for MCP calls (origin "mcp")
+	spiLog      []SpiFrame // last spiLogMax frames (f5288://spi-log)
+	mcp         mcpState   // see mcp.go
+	cfgPath     string     // persisted app config (TempCal), "" = not persisted
 
 	// injectable for tests
 	listFTDI func() ([]ftdi.DeviceInfo, error)
@@ -83,7 +86,7 @@ func New(ui UI) *App {
 func SetUI(a *App, ui UI) { a.mu.Lock(); a.ui = ui; a.mu.Unlock() }
 
 // Shutdown releases the device (re-attaches ftdi_sio on Linux).
-func Shutdown(a *App) { a.Disconnect() }
+func Shutdown(a *App) { StopMCP(a); a.Disconnect() }
 
 func (a *App) uiRef() UI { a.mu.Lock(); defer a.mu.Unlock(); return a.ui }
 
@@ -95,7 +98,7 @@ func (a *App) emitError(err error) {
 
 func (a *App) statusLocked() Status {
 	return Status{Connected: a.dev != nil, Device: a.device, Chip: a.chip, WritesArmed: a.armed,
-		TxAllowed: a.tx, ConfirmEveryWrite: a.confirmEach}
+		TxAllowed: a.tx, ConfirmEveryWrite: a.confirmEach, MCP: a.mcpStatusLocked()}
 }
 
 func (a *App) emitStatus() Status {
@@ -157,33 +160,56 @@ func modeTX(m string) (bool, error) {
 
 func nowMs() float64 { return float64(time.Now().UnixNano()) / 1e6 }
 
-func (a *App) onFrame(tx, rx []byte, err error) {
-	ui := a.uiRef()
+const (
+	originUI  = "ui"
+	originMCP = "mcp"
+	spiLogMax = 500 // f5288://spi-log keeps the last 500 frames
+)
+
+// emitFrame sends a frame to the UI and keeps it for the MCP spi-log resource.
+func (a *App) emitFrame(f SpiFrame) {
+	a.mu.Lock()
+	a.spiLog = append(a.spiLog, f)
+	if len(a.spiLog) > spiLogMax {
+		a.spiLog = append([]SpiFrame(nil), a.spiLog[len(a.spiLog)-spiLogMax:]...)
+	}
+	ui := a.ui
+	a.mu.Unlock()
+	ui.Emit("spi:frame", f)
+}
+
+func (a *App) frameLogger(origin string) func(tx, rx []byte, err error) {
+	return func(tx, rx []byte, err error) { a.onFrame(origin, tx, rx, err) }
+}
+
+func (a *App) onFrame(origin string, tx, rx []byte, err error) {
 	as := lib.Assess(tx)
 	f := SpiFrame{Ts: nowMs(), Dir: "tx", Hex: hex.EncodeToString(tx), Mode: lib.ModeName(int(tx[0] >> 5)),
-		Decoded: lib.Describe(tx), Class: as.ClassName(), Blocked: err != nil}
+		Decoded: lib.Describe(tx), Class: as.ClassName(), Blocked: err != nil, Origin: origin}
 	if err != nil {
 		f.Decoded += " -- refused: " + err.Error()
 	}
-	ui.Emit("spi:frame", f)
+	a.emitFrame(f)
 	if err == nil && rx != nil {
-		r := SpiFrame{Ts: nowMs(), Dir: "rx", Hex: hex.EncodeToString(rx), Mode: f.Mode, Class: f.Class}
+		r := SpiFrame{Ts: nowMs(), Dir: "rx", Hex: hex.EncodeToString(rx), Mode: f.Mode, Class: f.Class, Origin: origin}
 		if ftdi.IsReadMode(tx) && len(rx) == 5 {
 			r.Decoded = fmt.Sprintf("data=0x%04X", int(rx[3])<<8|int(rx[4]))
 		}
-		ui.Emit("spi:frame", r)
+		a.emitFrame(r)
 	}
 }
 
 // logBlocked emits a blocked frame refused by the C write path.
-func (a *App) logBlocked(err error) {
+func (a *App) logBlocked(err error) { a.logBlockedFrom(err, originUI) }
+
+func (a *App) logBlockedFrom(err error, origin string) {
 	var e *lib.Error
 	if !errors.As(err, &e) || len(e.Frame) == 0 {
 		return
 	}
-	a.uiRef().Emit("spi:frame", SpiFrame{Ts: nowMs(), Dir: "tx", Hex: hex.EncodeToString(e.Frame),
+	a.emitFrame(SpiFrame{Ts: nowMs(), Dir: "tx", Hex: hex.EncodeToString(e.Frame),
 		Mode: lib.ModeName(int(e.Frame[0] >> 5)), Decoded: lib.Describe(e.Frame) + " -- blocked: " + err.Error(),
-		Class: lib.Assess(e.Frame).ClassName(), Blocked: true})
+		Class: lib.Assess(e.Frame).ClassName(), Blocked: true, Origin: origin})
 }
 
 // ------------------------------------------------------------------ connection
@@ -247,21 +273,30 @@ func (a *App) Connect(id string) (*ChipInfo, error) {
 		bus.Close()
 		return nil, err
 	}
-	dev.OnFrame = a.onFrame
+	dev.OnFrame = a.frameLogger(originUI)
+	mdev, err := lib.OpenShared(dev) // MCP calls: own policy + origin "mcp"
+	if err != nil {
+		dev.Close()
+		bus.Close()
+		return nil, err
+	}
+	mdev.OnFrame = a.frameLogger(originMCP)
 	cid, err := dev.ChipID()
 	if err == nil && !lib.ChipIDOK(cid) {
 		err = fmt.Errorf("no F5288 answered at address 0 (CHIP_ID read 0x%04X)", cid)
 	}
 	if err != nil {
+		mdev.Close()
 		dev.Close()
 		bus.Close()
 		return nil, err
 	}
 	chip := decodeChip(cid, hz, backend)
 	a.mu.Lock()
-	a.dev, a.bus, a.device, a.chip = dev, bus, &info, chip
+	a.dev, a.mdev, a.bus, a.device, a.chip = dev, mdev, bus, &info, chip
 	a.armed, a.tx = false, false
 	a.mu.Unlock()
+	a.mcpDowngrade(mcpRead) // a fresh connection never inherits an MCP write grant
 	a.emitStatus()
 	return chip, nil
 }
@@ -269,16 +304,22 @@ func (a *App) Connect(id string) (*ChipInfo, error) {
 // Disconnect closes the device (pins released, kernel driver re-attached).
 func (a *App) Disconnect() {
 	a.mu.Lock()
-	dev, bus := a.dev, a.bus
-	a.dev, a.bus, a.device, a.chip = nil, nil, nil, nil
+	dev, mdev, bus := a.dev, a.mdev, a.bus
+	a.dev, a.mdev, a.bus, a.device, a.chip = nil, nil, nil, nil, nil
 	a.armed, a.tx = false, false
 	a.mu.Unlock()
+	if dev != nil {
+		a.mcpDowngrade(mcpRead) // rule 3: device disconnect
+	}
 	// bus first: releases the pins and re-attaches ftdi_sio even if a device
 	// call is still in progress (it holds the device lock)
 	if bus != nil {
 		if err := bus.Close(); err != nil {
 			a.emitError(err)
 		}
+	}
+	if mdev != nil {
+		mdev.Close()
 	}
 	if dev != nil {
 		dev.Close()
@@ -294,8 +335,14 @@ func (a *App) GetStatus() Status { a.mu.Lock(); defer a.mu.Unlock(); return a.st
 
 func (a *App) applyPolicy() {
 	a.mu.Lock()
-	dev, armed, tx := a.dev, a.armed, a.tx
+	dev, mdev, armed, tx, lvl := a.dev, a.mdev, a.armed, a.tx, a.mcp.level
 	a.mu.Unlock()
+	if mdev != nil {
+		// MCP device: at most what the MCP level grants (defence in depth in C);
+		// set first, the UI device below sets the shared bus guard
+		mdev.SetPolicy(armed && lvl >= mcpWrite, tx && lvl >= mcpWriteTX)
+		mdev.SetConfirm(false)
+	}
 	if dev != nil {
 		dev.SetPolicy(armed, tx)
 		dev.SetConfirm(false) // the UI prompts (clarification 3)
@@ -314,6 +361,9 @@ func (a *App) SetWritesArmed(on bool) (Status, error) {
 		a.tx = false
 	}
 	a.mu.Unlock()
+	if !on {
+		a.mcpDowngrade(mcpRead) // rule 3: writes-armed off -> read
+	}
 	a.applyPolicy()
 	return a.emitStatus(), nil
 }
@@ -327,6 +377,9 @@ func (a *App) SetTxAllowed(on bool) (Status, error) {
 	}
 	a.tx = on
 	a.mu.Unlock()
+	if !on {
+		a.mcpDowngrade(mcpWrite) // rule 3: TX off -> write_tx becomes write
+	}
 	a.applyPolicy()
 	return a.emitStatus(), nil
 }
@@ -405,7 +458,7 @@ func (a *App) RegisterMap() []RegDef {
 	return out
 }
 
-func (a *App) ReadRegister(addr int) RegValue {
+func (a *ops) ReadRegister(addr int) RegValue {
 	dev, err := a.device_()
 	if err != nil {
 		return RegValue{Addr: addr, Error: err.Error()}
@@ -417,7 +470,7 @@ func (a *App) ReadRegister(addr int) RegValue {
 	return RegValue{Addr: addr, Value: int(v), OK: true}
 }
 
-func (a *App) ReadAll() []RegValue {
+func (a *ops) ReadAll() []RegValue {
 	var out []RegValue
 	for _, r := range lib.Registers() {
 		if r.Readable {
@@ -427,7 +480,7 @@ func (a *App) ReadAll() []RegValue {
 	return out
 }
 
-func (a *App) WriteRegister(addr, value int) WriteResult {
+func (a *ops) WriteRegister(addr, value int) WriteResult {
 	f, ferr := lib.LclRegWr(0, addr, uint16(value), true)
 	if ferr != nil || value < 0 || value > 0xFFFF {
 		return WriteResult{Class: WriteClass{Class: "write", Reasons: []string{}}, Error: "address/value out of range"}
@@ -445,7 +498,7 @@ func (a *App) WriteRegister(addr, value int) WriteResult {
 // Unlike device.py, OTP_CTRL (0x0F, 8.14) and PCM_CTRL (0x10, 8.15) are never
 // written: the defaults routine must not touch OTP (POR value 0x0014 would
 // otherwise be cleared), and PCM is not part of normal operation.
-func (a *App) ProgramDefaults() ([]WriteResult, error) {
+func (a *ops) ProgramDefaults() ([]WriteResult, error) {
 	dev, err := a.device_()
 	if err != nil {
 		return nil, err
@@ -570,7 +623,7 @@ func (a *App) channelState(dev *lib.Dev, st chipState, pol, ch int) (ChannelStat
 // (CTRL_CFG V_TRn/H_TRn); phase/gain come from that mode's SET register;
 // enabled = the channel's own enable bit, polEnabled = CTRL_CFG V_EN/H_EN.
 // The channel is active only when both are set.
-func (a *App) GetChannels() ([]ChannelState, error) {
+func (a *ops) GetChannels() ([]ChannelState, error) {
 	dev, err := a.device_()
 	if err != nil {
 		return nil, err
@@ -611,7 +664,7 @@ func (a *App) blocked(err error) error {
 // CTRL_CFG V_EN/H_EN (only SetPolarization changes it).
 // NOTE (8.2): writing VLUT/HLUT also reloads the SET buffers from the LUT at
 // the current pointer, so the enable is written before the SET register.
-func (a *App) SetChannel(pol string, ch int, mode string, enabled bool, phaseDeg, gainDb float64) (ChannelState, error) {
+func (a *ops) SetChannel(pol string, ch int, mode string, enabled bool, phaseDeg, gainDb float64) (ChannelState, error) {
 	dev, err := a.device_()
 	if err != nil {
 		return ChannelState{}, err
@@ -662,7 +715,7 @@ func (a *App) SetChannel(pol string, ch int, mode string, enabled bool, phaseDeg
 
 // SetPolarization sets CTRL_CFG V_EN/H_EN and V_TRn/H_TRn in one write
 // (8.1); mode "tx" is a TX hazard and needs TX allowed.
-func (a *App) SetPolarization(pol string, enabled bool, mode string) ([]ChannelState, error) {
+func (a *ops) SetPolarization(pol string, enabled bool, mode string) ([]ChannelState, error) {
 	dev, err := a.device_()
 	if err != nil {
 		return nil, err
@@ -757,7 +810,7 @@ func (a *App) PreviewSteer(thetaDeg, phiDeg float64) (SteerPreview, error) {
 
 // Steer applies the steering phases to the 4 SET registers of pol/mode
 // (gain and process-correction bits kept), as one confirmed batch.
-func (a *App) Steer(pol, mode string, thetaDeg, phiDeg float64) ([]ChannelState, error) {
+func (a *ops) Steer(pol, mode string, thetaDeg, phiDeg float64) ([]ChannelState, error) {
 	dev, err := a.device_()
 	if err != nil {
 		return nil, err
@@ -821,7 +874,7 @@ func (a *App) BuildLut(angles []Angle) ([]LutEntry, error) {
 
 // WriteLut writes the entries with LCL_LUT_WR (4 words each, 5.2 Table 1),
 // keeping each channel's current process-correction bits of mode.
-func (a *App) WriteLut(pol, mode string, entries []LutEntry) WriteResult {
+func (a *ops) WriteLut(pol, mode string, entries []LutEntry) WriteResult {
 	fail := func(err error) WriteResult {
 		return WriteResult{Class: WriteClass{Class: "write", Reasons: []string{}}, Error: err.Error()}
 	}
@@ -873,7 +926,7 @@ func (a *App) WriteLut(pol, mode string, entries []LutEntry) WriteResult {
 	return a.result(dev.WriteFrames(frames), first)
 }
 
-func (a *App) ReadLut(pol string, ch, index int) RegValue {
+func (a *ops) ReadLut(pol string, ch, index int) RegValue {
 	dev, err := a.device_()
 	if err != nil {
 		return RegValue{Addr: index, Error: err.Error()}
@@ -891,7 +944,7 @@ func (a *App) ReadLut(pol string, ch, index int) RegValue {
 
 // FastBeamStep sends LCL_FST_BM_STR (7.1.7, latch=1); mode "tx" sets TRn=1
 // which also enables TX (TX hazard).
-func (a *App) FastBeamStep(pol, mode string, index int) WriteResult {
+func (a *ops) FastBeamStep(pol, mode string, index int) WriteResult {
 	fail := func(err error) WriteResult {
 		return WriteResult{Class: WriteClass{Class: "write", Reasons: []string{}}, Error: err.Error()}
 	}

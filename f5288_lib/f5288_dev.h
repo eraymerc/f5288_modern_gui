@@ -32,7 +32,7 @@ typedef struct {
     int (*gpio_set)(void *ctx, f5288_pin_t pin, int level);
     /* Busy-wait / sleep for at least `us` microseconds.  REQUIRED for the
      * sensor functions (they return F5288_ERR_ARG without it): the ADC result
-     * is only valid after the conversion time, DONE cannot be trusted.  Must
+     * is only valid after the conversion time (~1 ms per channel).  Must
      * be a real delay, never a no-op.  May be NULL if sensors are unused. */
     void (*delay_us)(void *ctx, uint32_t us);
     void *ctx;
@@ -153,7 +153,8 @@ uint32_t f5288_adc_conv_us(uint16_t adc_clk, unsigned nch);
  * START, then the port's delay_us for 2 x f5288_adc_conv_us() + 200 us,
  * read the results, restore (ADC_CTRL with START cleared).
  * REQUIRES port.delay_us to be a real delay (not NULL / no-op): DONE is a
- * global sticky bit on this silicon, so the wait is what guarantees a
+ * per-channel bit (cleared by START, set when the conversion ends; the old
+ * VALUE stays visible meanwhile), so the wait + DONE check guarantees a
  * finished conversion.  Returns F5288_ERR_ADC_NODATA for DONE=1, VALUE=0;
  * F5288_ERR_ARG if the port has no delay_us. */
 /* 5.1.4: core temperature sensor raw ADC code (10 bit) */

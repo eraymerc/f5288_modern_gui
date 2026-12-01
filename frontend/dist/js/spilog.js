@@ -26,7 +26,7 @@ function row(f) {
     h("td", f.hex),
     h("td", f.mode),
     h("td", f.class || ""),
-    h("td.dec", f.decoded),
+    h("td.dec", f.origin === "mcp" ? h("span.badge.mcp", { title: "MCP / AI" }, "MCP") : null, f.origin === "mcp" ? " " : null, f.decoded),
     h("td.why", f.blocked ? t("log.blocked") : ""));
   return tr;
 }
@@ -59,7 +59,7 @@ function updateHead() {
   if (!countEl) return;
   countEl.textContent = `${S.frames.length}${S.held ? ` (+${S.held} ${t("log.held")})` : ""}`;
   const last = S.frames[S.frames.length - 1];
-  lastEl.textContent = last ? `${fmtTime(last.ts)}  ${last.mode}  ${last.decoded}` : "";
+  lastEl.textContent = last ? `${fmtTime(last.ts)}  ${last.origin === "mcp" ? "[MCP] " : ""}${last.mode}  ${last.decoded}` : "";
   lastEl.className = "last" + (last && last.blocked ? " blocked" : "");
 }
 function setOpen(v) {
@@ -86,7 +86,7 @@ export function mountLog(el) {
   clearBtn.addEventListener("click", () => { S.frames = []; S.held = 0; queued = []; rebuild(); });
   const copyBtn = h("button.btn.sm", { type: "button" }, icon("copy"), t("log.copy"));
   copyBtn.addEventListener("click", async () => {
-    const txt = ["time\tdir\thex\tmode\tclass\tdecoded\tblocked"].concat(S.frames.filter(visible).map((f) => [fmtTime(f.ts), f.dir, f.hex, f.mode, f.class, f.decoded, f.blocked ? "BLOCKED" : ""].join("\t"))).join("\n");
+    const txt = ["time\tdir\thex\tmode\tclass\tdecoded\tblocked\torigin"].concat(S.frames.filter(visible).map((f) => [fmtTime(f.ts), f.dir, f.hex, f.mode, f.class, f.decoded, f.blocked ? "BLOCKED" : "", f.origin || "ui"].join("\t"))).join("\n");
     try { await api.copyText(txt); toast(t("log.copied", { n: S.frames.length }), "ok", 2000); } catch (e) { toast(String(e), "error"); }
   });
   const hide = h("input", { type: "checkbox", checked: S.hideReads });

@@ -70,11 +70,44 @@ RF portları sonlandırılmadan TX açmayın.
 | Kural | Ayrıntı |
 |---|---|
 | Ana bias açık olmalı | Okumalar önce MBIAS (0x05) bit 0'a bakar. EVB 0x8090 ile (bias kapalı) açılır; ADC doyar (≈500 °C). Bu durumda okuma `BIAS_OFF:` hatası verir ve hiçbir şey yazmaz. Çözüm: *Program defaults* veya MBIAS = 0x8093. |
-| ADC zamanlaması | Bekleme süresi ADC_CLK'tan (0x0E) hesaplanır: 2 × dönüşüm süresi + 200 µs (64× ortalama ≈ kanal başına 1 ms). Bu çipte DONE yapışkandır; DONE=1 ve VALUE=0 geçersiz gösterilir. *Program defaults* OTP_CTRL/PCM_CTRL'e asla yazmaz. |
+| ADC zamanlaması | Bekleme süresi ADC_CLK'tan (0x0E) hesaplanır: 2 × dönüşüm süresi + 200 µs (64× ortalama ≈ kanal başına 1 ms). DONE kanal başınadır (START temizler; dönüşüm bitene kadar önceki değer görünür), bu yüzden değer yalnızca DONE=1 iken kullanılır. DONE=1 ve VALUE=0 geçersiz gösterilir. *Program defaults* OTP_CTRL/PCM_CTRL'e asla yazmaz. |
 | Güç dedektörleri | TX çıkış gücünü ölçerler. Polarizasyon yayın yapmıyorsa (pol EN, TRn = TX, ENV/ENH TX bloğu açık değilse) hiçbir şey yazılmaz; arayüz nötr bir `TX_OFF` bilgi satırı gösterir. |
 | Makullük | Sıcaklık kodu ≥ 1000 veya −40…125 °C dışı, PD kodu 0 veya 1023 geçersiz gösterilir. |
 | Doğruluk | Kalibrasyonsuz (T0 = −263, datasheet §5.1): ±25 °C. |
 | Kalibrasyon | Bekleme modu (bias açık, V_EN/H_EN kapalı), bilinen ortam sıcaklığı → *Calibrate*: T0 = T − 0,7715·D. `<kullanıcı config klasörü>/f5288-control/config.json` içine ve profillere kaydedilir. Aksi halde `NOT_STANDBY:` ile reddedilir. |
+
+## Yapay zekâ erişimi (MCP)
+
+GUI, Claude Code / Claude Desktop'un uygulamayı araç olarak kullanabilmesi için bir MCP sunucusu çalıştırır. Yalnızca yerel bir sokette dinler (`$XDG_RUNTIME_DIR/f5288-control/mcp.sock`, izin 0600; Windows: kullanıcıya özel adlandırılmış boru). TCP portu yoktur. `f5288-control mcp-bridge` stdio'yu bu sokete aktarır ve USB'ye hiç dokunmaz; GUI çalışmıyorsa "F5288 Control is not running" cevabını verir.
+
+Claude Code:
+
+```sh
+claude mcp add f5288 -- <yol>/f5288-control mcp-bridge
+```
+
+Claude Desktop (`claude_desktop_config.json`, yerel stdio sunucusu):
+
+```json
+{ "mcpServers": { "f5288": { "command": "/yol/f5288-control", "args": ["mcp-bridge"] } } }
+```
+
+"Özel bağlayıcı" (custom connector) değil, yukarıdaki stdio kaydını kullanın: özel bağlayıcılara Anthropic'in bulutundan bağlanılır ve yerel sokete ulaşılamaz.
+
+| Seviye (yalnızca GUI'den) | Araçlar | Ek koşul |
+|---|---|---|
+| `off` | sunucu dinlemiyor | — |
+| `read` (her açılışta varsayılan) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `preview_steer`, `read_lut`, `get_register_info` | — |
+| `write` | + `set_channel`, `set_polarization`, `steer_beam`, `build_and_write_lut`, `fast_beam_step`, `program_defaults`, `read_temperature`, `read_power_detectors`, `write_register` (TX yok) | "Writes armed" |
+| `write_tx` | + TX açabilen modlar (`mode: "tx"`, TX/PA register bitleri), 10 dk sonra biter | "Writes armed" + "TX / PA allowed" |
+
+- Hiçbir araç seviyeyi veya güvenlik anahtarlarını değiştiremez. Yükseltmek GUI onayı ister; düşürmek tek tıktır.
+- İzinler yeniden başlatmada, bağlantı kesilince ve "Writes armed" kapanınca `read`'e düşer; TX kapanınca `write_tx` → `write`.
+- "Confirm every write" açıksa her YZ yazması GUI'de onaylanana kadar bekler (60 sn zaman aşımı).
+- OTP ve diğer yasaklı bitler her seviyede reddedilir.
+- **YZ'yi durdur** (üst çubuk) erişimi hemen `read`'e düşürür. YZ çerçeveleri SPI kaydında "MCP" etiketiyle görünür.
+- Kaynaklar: `f5288://registers`, `f5288://spi-log`, `f5288://safety`.
+- Emüle çip üzerinde başsız test sunucusu: `f5288cli -mock mcp-serve -socket <yol>`.
 
 ## Kurulum ve çalıştırma
 
@@ -140,7 +173,7 @@ build/bin/linux-amd64/f5288cli dump -compare ../eval_board/regdump_poweron_2026-
 
 `make test` dört test takımını çalıştırır:
 
-- **C kütüphanesi**: Python referansından dışa aktarılan vektörlere karşı 8877 kontrol (çerçeveler, çözümleme, güvenlik, register'lar, faz yuvarlama, yazma yolu, kazanç, hüzme).
+- **C kütüphanesi**: Python referansından dışa aktarılan vektörlere karşı 8882 kontrol (çerçeveler, çözümleme, güvenlik, register'lar, faz yuvarlama, yazma yolu, kazanç, hüzme).
 - **`internal/ftdi`**:
   - bir okuma dizisi için Go'nun ürettiği MPSSE bayt akışı, `transport.py`'nin gönderdiğiyle bayt bayt karşılaştırılır;
   - pyftdi'nin açılış ve kapanış çağrı sırası birebir kontrol edilir;

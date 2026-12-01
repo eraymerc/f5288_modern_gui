@@ -68,11 +68,44 @@ Do not enable TX unless the RF ports are terminated.
 | Rule | Detail |
 |---|---|
 | Master bias must be on | Reads check MBIAS (0x05) bit 0 first. The EVB powers up with 0x8090 (bias off), so the ADC would saturate (≈500 °C). Reads then fail with `BIAS_OFF:` and write nothing. Fix: *Program defaults* or MBIAS = 0x8093. |
-| ADC timing | The wait comes from ADC_CLK (0x0E): 2 × conversion time + 200 µs (64× averaging ≈ 1 ms per channel). DONE is sticky on this chip; DONE=1 with VALUE=0 is shown as invalid. *Program defaults* never writes OTP_CTRL/PCM_CTRL. |
+| ADC timing | The wait comes from ADC_CLK (0x0E): 2 × conversion time + 200 µs (64× averaging ≈ 1 ms per channel). DONE is per channel (START clears it; the previous value stays visible until the conversion ends), so a value is used only with DONE=1. DONE=1 with VALUE=0 is shown as invalid. *Program defaults* never writes OTP_CTRL/PCM_CTRL. |
 | Power detectors | They measure TX output power. If the polarization is not transmitting (pol EN, TRn = TX, an ENV/ENH TX block on), nothing is written and the UI shows a neutral `TX_OFF` info line. |
 | Plausibility | Temperature code ≥ 1000 or outside −40…125 °C, and PD code 0 or 1023, are shown as invalid. |
 | Accuracy | Uncalibrated (T0 = −263, datasheet §5.1): ±25 °C. |
 | Calibration | Standby (bias on, V_EN/H_EN off), known ambient temperature → *Calibrate*: T0 = T − 0.7715·D. Stored in `<user config dir>/f5288-control/config.json` and in profiles. Otherwise rejected with `NOT_STANDBY:`. |
+
+## AI access (MCP)
+
+The GUI hosts an MCP server so Claude Code / Claude Desktop can use the app as tools. It listens only on a local socket (`$XDG_RUNTIME_DIR/f5288-control/mcp.sock`, mode 0600; Windows: a per-user named pipe). There is no TCP port. `f5288-control mcp-bridge` relays stdio to it and never opens USB; if the GUI is not running it answers "F5288 Control is not running".
+
+Claude Code:
+
+```sh
+claude mcp add f5288 -- <path>/f5288-control mcp-bridge
+```
+
+Claude Desktop (`claude_desktop_config.json`, a local stdio server):
+
+```json
+{ "mcpServers": { "f5288": { "command": "/path/to/f5288-control", "args": ["mcp-bridge"] } } }
+```
+
+Use the stdio entry above, not a "custom connector": custom connectors are reached from Anthropic's cloud and cannot see a local socket.
+
+| Level (set only in the GUI) | Tools | Also requires |
+|---|---|---|
+| `off` | server not listening | — |
+| `read` (default at every start) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `preview_steer`, `read_lut`, `get_register_info` | — |
+| `write` | + `set_channel`, `set_polarization`, `steer_beam`, `build_and_write_lut`, `fast_beam_step`, `program_defaults`, `read_temperature`, `read_power_detectors`, `write_register` (no TX) | "Writes armed" |
+| `write_tx` | + TX-capable modes (`mode: "tx"`, TX/PA register bits), expires after 10 min | "Writes armed" + "TX / PA allowed" |
+
+- No tool can change the level or the safety switches. Raising needs a GUI confirmation; lowering is one click.
+- Grants drop to `read` on restart, disconnect and "Writes armed" off; `write_tx` drops to `write` when TX is turned off.
+- "Confirm every write" also holds every AI write until you confirm it in the GUI (60 s timeout).
+- OTP and the other forbidden bits are refused at every level.
+- **Stop AI** (top bar) drops access to `read` immediately. AI frames show an "MCP" tag in the SPI log.
+- Resources: `f5288://registers`, `f5288://spi-log`, `f5288://safety`.
+- Headless test server on the emulated chip: `f5288cli -mock mcp-serve -socket <path>`.
 
 ## Install and run
 
@@ -138,7 +171,7 @@ build/bin/linux-amd64/f5288cli dump -compare ../eval_board/regdump_poweron_2026-
 
 `make test` runs four suites:
 
-- **C library**: 8877 checks against vectors exported from the Python reference (frames, decode, safety, registers, phase rounding, write path, gain, beam).
+- **C library**: 8882 checks against vectors exported from the Python reference (frames, decode, safety, registers, phase rounding, write path, gain, beam).
 - **`internal/ftdi`**:
   - the Go MPSSE byte stream for a read sequence is compared, byte for byte, with what `transport.py` sends;
   - the exact pyftdi init and close call sequence is checked;

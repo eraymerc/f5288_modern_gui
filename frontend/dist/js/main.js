@@ -66,11 +66,13 @@ function renderShell() {
     body: [h("p", h("strong", "F5288 Modern GUI")), h("p", api.isMock ? t("brand.mock") : t("brand.unofficial"), h("br"), siteLink())] }));
   const langBtn = h("button.btn.ghost.sm", { type: "button", "aria-label": t("top.lang"), title: t("top.lang") }, icon("lang"), getLang() === "tr" ? "EN" : "TR");
   langBtn.addEventListener("click", () => { setLang(getLang() === "tr" ? "en" : "tr"); renderShell(); });
+  els.aiLast = h("div.ai-last", { "aria-live": "polite" }); // MCP activity line (last AI tool call)
   const side = h("aside.sidebar",
     h("div.brand", h("div.brand-mark", { "aria-hidden": "true", html: '<svg viewBox="0 0 24 24"><path d="M12 20V11M12 11l-7-6M12 11l7-6M12 11V3"/></svg>' }),
       h("div.brand-text", h("b", "F5288 Modern GUI"), h("span", t("brand.sub")))),
     nav,
     h("div.side-foot", h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", width: "100%" } },
+      els.aiLast,
       h("div.note", api.isMock ? t("brand.mock") : t("brand.unofficial"), h("br"), siteLink()),
       h("div", { style: { display: "flex", gap: "4px", justifyContent: "center", flexWrap: "wrap" } }, themeBtn, langBtn, aboutBtn))));
 
@@ -91,9 +93,15 @@ function renderShell() {
     try { onStatus(await api.setConfirmEveryWrite(els.cfm.checked)); } catch (e) { toast(errMsg(e), "error"); els.cfm.checked = store.status.confirmEveryWrite; }
   });
   const cfmLbl = h("label.check", { title: t("top.confirmTip") }, els.cfm, h("span.confirm-lbl-long", t("top.confirm")), h("span.confirm-lbl-short", t("top.confirmShort")));
+  // MCP / AI access: badge (opens the level popover), Stop AI, last-call line
+  els.aiBtn = h("button.ai-badge", { type: "button", "aria-haspopup": "dialog", title: t("mcp.title") });
+  els.aiBtn.addEventListener("click", mcpDialog);
+  els.aiStop = h("button.btn.sm.ai-stop", { type: "button", title: t("mcp.stopTip") }, icon("alert"), t("mcp.stop"));
+  els.aiStop.addEventListener("click", stopAI);
   const top = h("header.topbar",
     h("div.dev-group", els.devSel, els.refreshDev, els.connBtn),
     els.pill, h("div.spacer"),
+    h("div.ai-group", { role: "group", "aria-label": t("mcp.title") }, els.aiBtn, els.aiStop),
     h("div.safety-group", { role: "group", "aria-label": t("top.safety") }, els.armBtn, els.txBtn, cfmLbl));
   els.main = h("main#main", { tabindex: "-1" });
   const log = h("section", { "aria-label": t("log.title") });
@@ -164,6 +172,79 @@ function paintStatus() {
   els.armBtn.dataset.tip = t("top.armedTip");
   els.txBtn.dataset.tip = t("top.txTip");
   els.cfm.checked = s.confirmEveryWrite;
+  paintMcp();
+}
+
+// ---------------------------------------------------------------- MCP / AI access
+const MCP_LV = ["off", "read", "write", "write_tx"];
+const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function paintMcp() {
+  if (!els.aiBtn) return;
+  const m = store.status.mcp || { level: "off" };
+  const cls = m.level === "write_tx" ? "tx" : m.level === "write" ? "write" : "neutral";
+  els.aiBtn.className = "ai-badge " + cls;
+  let label = { off: t("mcp.badgeOff"), read: t("mcp.badgeRead"), write: t("mcp.badgeWrite"), write_tx: t("mcp.badgeTx") }[m.level] || m.level;
+  if (m.level === "write_tx" && m.txExpiresAt) label += " · " + t("mcp.expires", { t: mmss(m.txExpiresAt - Date.now()) });
+  clear(els.aiBtn).append(...[icon(m.level === "write_tx" ? "alert" : "info"), h("span", label), m.clients ? h("span.ai-cnt", String(m.clients)) : null].filter(Boolean));
+  els.aiBtn.title = `${t("mcp.title")} — ${t("mcp.clients", { n: m.clients || 0 })}`;
+  els.aiStop.hidden = !(m.level === "write" || m.level === "write_tx");
+  const lc = m.lastCall;
+  els.aiLast.textContent = lc && m.level !== "off" ? t("mcp.last", { tool: lc.tool, ok: lc.ok ? "✓" : "✗", time: new Date(lc.ts).toTimeString().slice(0, 8) }) : "";
+  els.aiLast.classList.toggle("bad", !!(lc && !lc.ok));
+}
+setInterval(() => { if (store.status.mcp && store.status.mcp.level === "write_tx") paintMcp(); }, 1000);
+
+async function stopAI() { try { onStatus(await api.stopAI()); } catch (e) { toast(errMsg(e), "error"); } }
+
+async function setMcp(level) {
+  const cur = MCP_LV.indexOf(store.status.mcp.level), next = MCP_LV.indexOf(level);
+  if (next > cur && next >= 2) { // raising to write / write_tx needs a confirm; lowering never does
+    const tx = level === "write_tx";
+    const ok = await confirmDialog(tx
+      ? { tone: "red", icon: "alert", danger: true, title: t("mcp.raiseTxTitle"), body: [t("mcp.raiseBody"), h("p", h("strong", t("mcp.raiseTxBody")))], ok: t("mcp.raiseOk"), ack: t("dlg.txAck") }
+      : { tone: "amber", icon: "unlock", title: t("mcp.raiseTitle"), body: [t("mcp.raiseBody")], ok: t("mcp.raiseOk") });
+    if (!ok) return false;
+  }
+  try { onStatus(await api.setMcpLevel(level)); return true; } catch (e) { toast(errMsg(e), "error"); return false; }
+}
+
+function mcpDialog() {
+  const d = h("dialog.modal", { "aria-labelledby": "mcp-h" });
+  const s = store.status, m = s.mcp || { level: "off" };
+  const reason = (lv) => (lv === "write" || lv === "write_tx") && !(s.connected && s.writesArmed) ? t("mcp.needArmed")
+    : lv === "write_tx" && !s.txAllowed ? t("mcp.needTx") : "";
+  const opts = MCP_LV.map((lv) => {
+    const why = reason(lv);
+    const inp = h("input", { type: "radio", name: "mcp-lvl", value: lv, checked: m.level === lv, disabled: !!why });
+    inp.addEventListener("change", async () => { const ok = await setMcp(lv); if (!ok) close(); else render(); });
+    return h("label.check.mcp-opt" + (lv === "write_tx" ? ".tx" : ""), inp, h("span", t("mcp.lvl." + lv)), why ? h("span.small.faint", " (" + why + ")") : null);
+  });
+  const stop = h("button.btn", { type: "button", disabled: !(m.level === "write" || m.level === "write_tx") }, icon("alert"), t("mcp.stop"));
+  stop.addEventListener("click", async () => { await stopAI(); close(); });
+  const closeBtn = h("button.btn.primary", { type: "button" }, t("mcp.close"));
+  const close = () => { d.close(); d.remove(); };
+  const render = () => { close(); mcpDialog(); };
+  closeBtn.addEventListener("click", close);
+  d.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  const lc = m.lastCall;
+  d.append(
+    h("div.modal-head", h("div.mi", icon("info")), h("h2#mcp-h", t("mcp.title"))),
+    h("div.modal-body",
+      h("div", { role: "radiogroup", "aria-label": t("mcp.title"), style: { display: "flex", flexDirection: "column", gap: "6px" } }, opts),
+      h("p.small.faint", t("mcp.clients", { n: m.clients || 0 }), " · ",
+        lc ? t("mcp.last", { tool: lc.tool, ok: lc.ok ? "✓" : "✗", time: new Date(lc.ts).toTimeString().slice(0, 8) }) : t("mcp.noCalls")),
+      h("p.small.faint.mono", t("mcp.howto"))),
+    h("div.modal-foot", stop, closeBtn));
+  document.body.appendChild(d);
+  d.showModal();
+}
+
+/** "Confirm every write" for MCP calls: the backend waits (60 s) for this answer. */
+async function onMcpConfirm(ev) {
+  const ok = await confirmDialog({ tone: "amber", icon: "info", title: t("mcp.cfmTitle"),
+    body: [t("mcp.cfmBody", { tool: ev.tool }), h("pre.small.mono", { style: { whiteSpace: "pre-wrap", maxHeight: "200px", overflow: "auto" } }, JSON.stringify(ev.args ?? {}, null, 1))],
+    ok: t("mcp.cfmOk") });
+  try { await api.mcpConfirm(ev.id, ok); } catch { /* the request may have timed out */ }
 }
 
 async function loadDevices() {
@@ -220,6 +301,7 @@ async function boot() {
   api.setConfirmHook((what) => confirmDialog({ tone: "accent", icon: "info", title: t("dlg.cfmTitle"), body: [what, h("p.small.faint", t("dlg.cfmHint"))], ok: t("dlg.cfmOk") }));
   api.on("spi:frame", pushFrame);
   api.on("status", onStatus);
+  api.on("mcp:confirm", onMcpConfirm);
   api.on("error", (e) => toast(errMsg(e && e.message ? e.message : e), "error"));
   try {
     store.regmap = await api.registerMap();
@@ -228,13 +310,14 @@ async function boot() {
   try { store.status = api._noteStatus(await api.getStatus()); } catch (e) { toast(errMsg(e), "error"); }
   renderShell();
   await loadDevices();
-  // Dev/screenshot hooks (mock only): ?demo=1 connects + arms, ?demo=tx also allows TX, ?log=1 opens the drawer.
+  // Dev/screenshot hooks (mock only): ?demo=1 connects + arms, ?demo=tx also allows TX, &mcp=<level> sets the AI level, ?log=1 opens the drawer.
   if (api.isMock && params.get("demo")) {
     await api.connect(els.devSel.value || "mock");
     onStatus(await api.setWritesArmed(true));
     await api.setPolarization("V", true, "rx"); await api.setPolarization("H", true, "rx");
     store.emit("connected"); // let the open page re-read
     if (params.get("demo") === "tx") onStatus(await api.setTxAllowed(true));
+    if (params.get("mcp")) onStatus(await api.setMcpLevel(params.get("mcp"))); // e.g. ?demo=tx&mcp=write_tx
   }
   if (params.get("log") === "1") logOpen(true);
   if (api.isMock) window.__f5288 = { api, store }; // dev console / test handle (mock only)

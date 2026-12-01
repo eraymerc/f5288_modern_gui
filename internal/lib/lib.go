@@ -573,7 +573,7 @@ func EstimateAngle(a Array, codes [4]int, phi, step float64) float64 {
 
 // Dev is one F5288 behind an ftdi.SPI bus.  Methods are serialised.
 type Dev struct {
-	mu      sync.Mutex
+	mu      *sync.Mutex // shared by devices opened with OpenShared
 	g       *C.gb_dev_t
 	h       cgo.Handle
 	bus     ftdi.SPI
@@ -587,7 +587,19 @@ func Open(bus ftdi.SPI, chip int) (*Dev, error) {
 	if !fits(chip, 0x7F) {
 		return nil, &Error{Code: ErrArg, Op: "open"}
 	}
-	d := &Dev{bus: bus}
+	return open(bus, chip, &sync.Mutex{})
+}
+
+// OpenShared creates a second device on the same bus and chip that shares
+// peer's lock, so calls of both are serialised exactly like one device.
+// Each device has its own C policy and OnFrame callback (used for UI vs MCP
+// origin tagging).
+func OpenShared(peer *Dev) (*Dev, error) {
+	return open(peer.bus, peer.Chip(), peer.mu)
+}
+
+func open(bus ftdi.SPI, chip int, mu *sync.Mutex) (*Dev, error) {
+	d := &Dev{bus: bus, mu: mu}
 	d.h = cgo.NewHandle(d)
 	var rc C.int
 	d.g = C.gb_new(C.uintptr_t(d.h), C.uint8_t(chip), &rc)

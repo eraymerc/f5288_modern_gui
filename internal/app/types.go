@@ -29,6 +29,41 @@ type Status struct {
 	WritesArmed       bool        `json:"writesArmed"`
 	TxAllowed         bool        `json:"txAllowed"`
 	ConfirmEveryWrite bool        `json:"confirmEveryWrite"`
+	MCP               MCPStatus   `json:"mcp"`
+}
+
+// MCPStatus is Status.mcp (api_contract.md, MCP server section).
+type MCPStatus struct {
+	Level       string       `json:"level"` // "off" | "read" | "write" | "write_tx"
+	Clients     int          `json:"clients"`
+	TxExpiresAt *float64     `json:"txExpiresAt"` // ms since epoch, null unless write_tx
+	LastCall    *MCPLastCall `json:"lastCall"`
+}
+
+type MCPLastCall struct {
+	Tool string  `json:"tool"`
+	Ts   float64 `json:"ts"`
+	OK   bool    `json:"ok"`
+}
+
+// MCPCallEvent is the payload of the "mcp:call" event.
+type MCPCallEvent struct {
+	Tool  string  `json:"tool"`
+	Args  any     `json:"args"`
+	OK    bool    `json:"ok"`
+	Error string  `json:"error"`
+	Ts    float64 `json:"ts"`
+}
+
+// MCPConfirmEvent ("mcp:confirm") asks the UI to confirm one MCP write while
+// "Confirm every write" is on; the UI answers with McpConfirm(id, ok).
+type MCPConfirmEvent struct {
+	ID      string  `json:"id"`
+	Tool    string  `json:"tool"`
+	Args    any     `json:"args"`
+	Summary string  `json:"summary"`
+	Ts      float64 `json:"ts"`
+	Timeout int     `json:"timeoutSec"`
 }
 
 type FieldDef struct {
@@ -141,6 +176,7 @@ type SpiFrame struct {
 	Decoded string  `json:"decoded"`
 	Class   string  `json:"class"`
 	Blocked bool    `json:"blocked"`
+	Origin  string  `json:"origin"` // "ui" | "mcp"
 }
 
 type ProfileDiffEntry struct {

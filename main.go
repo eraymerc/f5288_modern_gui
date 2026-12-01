@@ -19,6 +19,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"f5288gui/internal/app"
+	"f5288gui/internal/mcpipc"
 )
 
 //go:embed all:frontend/dist
@@ -45,7 +46,24 @@ func (u *wailsUI) OpenFile(title, pattern string) (string, error) {
 		Filters: []runtime.FileFilter{{DisplayName: pattern, Pattern: pattern}}})
 }
 
+// mcpSocketPath: $F5288_MCP_SOCKET overrides the default socket / pipe.
+func mcpSocketPath() string {
+	if p := os.Getenv("F5288_MCP_SOCKET"); p != "" {
+		return p
+	}
+	return mcpipc.DefaultPath()
+}
+
 func main() {
+	// `f5288-control mcp-bridge`: stdio MCP <-> the running GUI's socket/pipe.
+	// No GUI, no USB access.
+	if len(os.Args) > 1 && os.Args[1] == "mcp-bridge" {
+		if err := mcpipc.RunBridge(os.Stdin, os.Stdout, mcpSocketPath()); err != nil {
+			log.Println("mcp-bridge:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	a := app.New(nil)
 	// Release the device (pins to inputs, ftdi_sio re-attached) also when the
 	// process is terminated by a signal instead of closing the window.
@@ -73,6 +91,10 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 17, G: 20, B: 26, A: 255},
 		OnStartup: func(ctx context.Context) {
 			app.SetUI(a, &wailsUI{ctx: ctx})
+			// MCP server: always starts at level "read" (grants are never persisted)
+			if err := app.StartMCP(a, mcpSocketPath()); err != nil {
+				log.Println("MCP server:", err)
+			}
 			// demo / smoke tests only: the app never opens hardware by itself
 			if os.Getenv("F5288_AUTOCONNECT") == "mock" {
 				if _, err := a.Connect("mock"); err != nil {
