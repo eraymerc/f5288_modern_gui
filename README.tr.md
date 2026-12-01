@@ -27,7 +27,7 @@ API ve adım adım STM32CubeIDE rehberi için [`f5288_lib/README.tr.md`](f5288_l
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg"><img alt="Architecture" src="docs/architecture-light.svg" width="900"></picture>
 
-*Mimari: PC uygulaması ve STM32 yazılımı aynı C çekirdeğini (f5288_lib) kullanır.*
+*Mimari: GUI ve MCP (yapay zekâ) yolları aynı izin/güvenlik kapılarından geçerek birleşir; PC uygulaması ve STM32 yazılımı aynı C çekirdeğini (f5288_lib) kullanır.*
 
 Yandaki `eval_board/` klasörü (bu projenin parçası değildir) donanımda doğrulanmış Python referansını içerir.
 Bu proje onun davranışını **taşır**; ondan dışa aktarılan altın test vektörleri, taşımanın bayt bayt aynı olduğunu kanıtlar.
@@ -45,6 +45,51 @@ Arayüz (`frontend/dist`, sade JS) bu metnin yazıldığı andaki haliyle anlat�
 | **Register'lar (uzman)** | 114 register'ın hepsi: okuma / tümünü okuma, arama ve filtreler (≠ varsayılan, RW, RO), alan çözümü ve alan düzenleyici (kilitli), önerilen varsayılanlarla karşılaştırma, *Program defaults*, `dump_regs.py` ile aynı biçimde CSV dışa aktarma. Kaydedilmiş bir durumla karşılaştırma Profiller ekranındadır. |
 | **Profiller** | Tüm RW register'ları ve dizi geometrisini JSON olarak kaydetme veya yükleme; fark görünümü (profil ve mevcut geri okuma). Yükleme normal yazma yolundan geçer. |
 | **SPI kaydı** | Her çerçeve onaltılık olarak, çözülmüş anlamıyla (`LCL_REG_WR(chip=0x0, reg=0x6, latch=True, data=0x1100)`), sınıfıyla ve engellenip engellenmediğiyle gösterilir. |
+
+## Yapay zekâ erişimi (MCP)
+
+GUI, Claude Code / Claude Desktop'un uygulamayı araç olarak kullanabilmesi için bir MCP sunucusu çalıştırır. Yalnızca yerel bir sokette dinler (`$XDG_RUNTIME_DIR/f5288-control/mcp.sock`, izin 0600; Windows: kullanıcıya özel adlandırılmış boru). TCP portu yoktur. `f5288-control mcp-bridge` stdio'yu bu sokete aktarır ve USB'ye hiç dokunmaz; GUI çalışmıyorsa "F5288 Control is not running" cevabını verir.
+
+> **Claude Code ile hızlı başlangıç**
+> 1. GUI'yi (`f5288-control`) açın ve bir cihaza (veya "Mock"a) bağlanın. MCP sunucusu `read` seviyesinde dinler.
+> 2. `claude mcp add f5288 -- <yol>/f5288-control mcp-bridge` komutunu çalıştırın.
+> 3. Claude Code içinde `/mcp` yazın ve `f5288`'in bağlı olduğunu kontrol edin.
+>
+> Örnek istekler:
+> - "F5288'in durumu ne?" (`get_status`)
+> - "Tüm register'ları oku ve güç açılışı durumuyla karşılaştır." (`dump_registers`, `compare_to_poweron`)
+> - "30°'ye yönlendirmeyi önizle: hangi faz kodları, tepe nerede?" (`preview_steer`)
+>
+> Claude'un yazabilmesi için "Writes armed"ı açın, sonra üst çubuktaki YZ rozetine tıklayıp `write` (veya `write_tx`) seçin; GUI onay ister. **YZ'yi durdur** her an `read`'e geri düşürür.
+
+Claude Code:
+
+```sh
+claude mcp add f5288 -- <yol>/f5288-control mcp-bridge
+```
+
+Claude Desktop (`claude_desktop_config.json`, yerel stdio sunucusu):
+
+```json
+{ "mcpServers": { "f5288": { "command": "/yol/f5288-control", "args": ["mcp-bridge"] } } }
+```
+
+"Özel bağlayıcı" (custom connector) değil, yukarıdaki stdio kaydını kullanın: özel bağlayıcılara Anthropic'in bulutundan bağlanılır ve yerel sokete ulaşılamaz.
+
+| Seviye (yalnızca GUI'den) | Araçlar | Ek koşul |
+|---|---|---|
+| `off` | sunucu dinlemiyor | — |
+| `read` (her açılışta varsayılan) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `preview_steer`, `read_lut`, `get_register_info` | — |
+| `write` | + `set_channel`, `set_polarization`, `steer_beam`, `build_and_write_lut`, `fast_beam_step`, `program_defaults`, `read_temperature`, `read_power_detectors`, `write_register` (TX yok) | "Writes armed" |
+| `write_tx` | + TX açabilen modlar (`mode: "tx"`, TX/PA register bitleri), 10 dk sonra biter | "Writes armed" + "TX / PA allowed" |
+
+- Hiçbir araç seviyeyi veya güvenlik anahtarlarını değiştiremez. Yükseltmek GUI onayı ister; düşürmek tek tıktır.
+- İzinler yeniden başlatmada, bağlantı kesilince ve "Writes armed" kapanınca `read`'e düşer; TX kapanınca `write_tx` → `write`.
+- "Confirm every write" açıksa her YZ yazması GUI'de onaylanana kadar bekler (60 sn zaman aşımı).
+- OTP ve diğer yasaklı bitler her seviyede reddedilir.
+- **YZ'yi durdur** (üst çubuk) erişimi hemen `read`'e düşürür. YZ çerçeveleri SPI kaydında "MCP" etiketiyle görünür.
+- Kaynaklar: `f5288://registers`, `f5288://spi-log`, `f5288://safety`.
+- Emüle çip üzerinde başsız test sunucusu: `f5288cli -mock mcp-serve -socket <yol>`.
 
 ## Güvenlik modeli
 
@@ -75,39 +120,6 @@ RF portları sonlandırılmadan TX açmayın.
 | Makullük | Sıcaklık kodu ≥ 1000 veya −40…125 °C dışı, PD kodu 0 veya 1023 geçersiz gösterilir. |
 | Doğruluk | Kalibrasyonsuz (T0 = −263, datasheet §5.1): ±25 °C. |
 | Kalibrasyon | Bekleme modu (bias açık, V_EN/H_EN kapalı), bilinen ortam sıcaklığı → *Calibrate*: T0 = T − 0,7715·D. `<kullanıcı config klasörü>/f5288-control/config.json` içine ve profillere kaydedilir. Aksi halde `NOT_STANDBY:` ile reddedilir. |
-
-## Yapay zekâ erişimi (MCP)
-
-GUI, Claude Code / Claude Desktop'un uygulamayı araç olarak kullanabilmesi için bir MCP sunucusu çalıştırır. Yalnızca yerel bir sokette dinler (`$XDG_RUNTIME_DIR/f5288-control/mcp.sock`, izin 0600; Windows: kullanıcıya özel adlandırılmış boru). TCP portu yoktur. `f5288-control mcp-bridge` stdio'yu bu sokete aktarır ve USB'ye hiç dokunmaz; GUI çalışmıyorsa "F5288 Control is not running" cevabını verir.
-
-Claude Code:
-
-```sh
-claude mcp add f5288 -- <yol>/f5288-control mcp-bridge
-```
-
-Claude Desktop (`claude_desktop_config.json`, yerel stdio sunucusu):
-
-```json
-{ "mcpServers": { "f5288": { "command": "/yol/f5288-control", "args": ["mcp-bridge"] } } }
-```
-
-"Özel bağlayıcı" (custom connector) değil, yukarıdaki stdio kaydını kullanın: özel bağlayıcılara Anthropic'in bulutundan bağlanılır ve yerel sokete ulaşılamaz.
-
-| Seviye (yalnızca GUI'den) | Araçlar | Ek koşul |
-|---|---|---|
-| `off` | sunucu dinlemiyor | — |
-| `read` (her açılışta varsayılan) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `preview_steer`, `read_lut`, `get_register_info` | — |
-| `write` | + `set_channel`, `set_polarization`, `steer_beam`, `build_and_write_lut`, `fast_beam_step`, `program_defaults`, `read_temperature`, `read_power_detectors`, `write_register` (TX yok) | "Writes armed" |
-| `write_tx` | + TX açabilen modlar (`mode: "tx"`, TX/PA register bitleri), 10 dk sonra biter | "Writes armed" + "TX / PA allowed" |
-
-- Hiçbir araç seviyeyi veya güvenlik anahtarlarını değiştiremez. Yükseltmek GUI onayı ister; düşürmek tek tıktır.
-- İzinler yeniden başlatmada, bağlantı kesilince ve "Writes armed" kapanınca `read`'e düşer; TX kapanınca `write_tx` → `write`.
-- "Confirm every write" açıksa her YZ yazması GUI'de onaylanana kadar bekler (60 sn zaman aşımı).
-- OTP ve diğer yasaklı bitler her seviyede reddedilir.
-- **YZ'yi durdur** (üst çubuk) erişimi hemen `read`'e düşürür. YZ çerçeveleri SPI kaydında "MCP" etiketiyle görünür.
-- Kaynaklar: `f5288://registers`, `f5288://spi-log`, `f5288://safety`.
-- Emüle çip üzerinde başsız test sunucusu: `f5288cli -mock mcp-serve -socket <yol>`.
 
 ## Kurulum ve çalıştırma
 

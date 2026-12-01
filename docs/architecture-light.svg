@@ -1,104 +1,136 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1000" width="900" height="1000" role="img" aria-labelledby="ttl">
-<title id="ttl">f5288_modern_gui architecture: PC app and STM32 firmware share f5288_lib</title>
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6e7781"/></marker></defs>
-<rect x="0" y="0" width="900" height="1000" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1290" width="900" height="1290" role="img" aria-labelledby="ttl">
+<title id="ttl">f5288_modern_gui architecture: GUI and MCP paths, PC app and STM32 firmware share f5288_lib</title>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6e7781"/></marker><marker id="ahai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker></defs>
+<rect x="0" y="0" width="900" height="1290" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
 <text x="260" y="40" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">PC app  (Go + Wails)</text>
 <text x="730" y="40" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328" text-anchor="middle">MCU  (final board)</text>
-<rect x="40" y="64" width="440" height="50" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="260.0" y="85.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Frontend</text>
-<text x="260.0" y="103.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">HTML / CSS / JS  ·  frontend/dist</text>
-<rect x="40" y="144" width="440" height="58" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="260.0" y="169.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Wails bindings</text>
-<text x="260.0" y="187.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">internal/app · window.go.app.App · events spi:frame / status</text>
-<rect x="40" y="232" width="440" height="50" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="260.0" y="253.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">cgo binding</text>
-<text x="260.0" y="271.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">internal/lib</text>
-<line x1="260" y1="114" x2="260" y2="142" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<line x1="260" y1="202" x2="260" y2="230" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<line x1="260" y1="282" x2="260" y2="310" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<rect x="600" y="144" width="260" height="58" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="730.0" y="169.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">STM32H723 firmware</text>
-<text x="730.0" y="187.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">Cortex-M7 · STM32CubeIDE</text>
-<line x1="730" y1="202" x2="730" y2="310" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<text x="720" y="262" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="end">same source files</text>
-<rect x="40" y="312" width="820" height="172" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.8"/>
-<text x="56" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0a3069" text-anchor="start">f5288_lib (C99)</text>
-<text x="192" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0a3069" text-anchor="start">shared core · no malloc / OS / float · one f5288_dev_t per chip</text>
-<rect x="56.0" y="352" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
-<text x="114.0" y="373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">proto</text>
-<rect x="190.4" y="352" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
-<text x="248.4" y="373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">regs</text>
-<rect x="324.8" y="352" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
-<text x="382.8" y="373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">safety</text>
-<rect x="459.20000000000005" y="352" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
-<text x="517.2" y="373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">dev</text>
-<rect x="593.6" y="352" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
-<text x="651.6" y="373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">gain</text>
-<rect x="728.0" y="352" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
-<text x="786.0" y="373" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">beam</text>
-<text x="786.0" y="397" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#0a3069" text-anchor="middle">(optional, float)</text>
-<rect x="56" y="404" width="788" height="34" rx="6" fill="#fff8c5" stroke="#bf8700" stroke-width="1.4"/>
-<path transform="translate(66,412) scale(1.0)" d="M8 0 L16 3 V8 C16 13 12.5 16.5 8 18 C3.5 16.5 0 13 0 8 V3 Z" fill="#bf8700"/>
-<path transform="translate(66,412) scale(1.0)" d="M4.5 8.8 L7.2 11.5 L11.8 6.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="92" y="426" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#6b4a00" text-anchor="start">Single write path / safety gate:</text>
-<text x="292" y="426" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b4a00" text-anchor="start">writes_armed → classify (read / write / tx / forbidden) → tx_allowed → confirm → send</text>
-<rect x="56" y="446" width="788" height="28" rx="6" fill="#b6e3ff" stroke="#0969da" stroke-width="1"/>
-<text x="450.0" y="465" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="normal" fill="#0a3069" text-anchor="middle">port struct:  spi_xfer · gpio_set · delay_us · ctx</text>
-<line x1="260" y1="484" x2="260" y2="520" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<rect x="40" y="522" width="440" height="128" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="56" y="546" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="600" fill="#1f2328" text-anchor="start">internal/ftdi</text>
-<text x="176" y="546" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">SPI interface · MPSSE</text>
-<rect x="344" y="531" width="122" height="22" rx="11" fill="#fff8c5" stroke="#bf8700" stroke-width="1.2"/>
-<path transform="translate(352,534) scale(0.85)" d="M8 0 L16 3 V8 C16 13 12.5 16.5 8 18 C3.5 16.5 0 13 0 8 V3 Z" fill="#bf8700"/>
-<path transform="translate(352,534) scale(0.85)" d="M4.5 8.8 L7.2 11.5 L11.8 6.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="414" y="546" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#6b4a00" text-anchor="middle">read-only guard</text>
-<rect x="56.0" y="564" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="66.0" y="586" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">usbfs</text>
-<text x="244.0" y="586" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">Linux</text>
-<rect x="266.0" y="564" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="276.0" y="586" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">D2XX ftd2xx.dll</text>
-<text x="454.0" y="586" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">Windows</text>
-<rect x="56.0" y="606" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="66.0" y="628" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">D2XX libftd2xx.dylib</text>
-<text x="244.0" y="628" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">macOS</text>
-<rect x="266.0" y="606" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="276.0" y="628" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">mock</text>
-<text x="454.0" y="628" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">emulated chip</text>
-<rect x="150" y="680" width="220" height="34" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="260.0" y="702.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">USB</text>
-<rect x="40" y="744" width="440" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="260.0" y="762.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">FT2232H</text>
-<text x="260.0" y="780.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">MPSSE, channel A</text>
-<rect x="40" y="818" width="440" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="260.0" y="836.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">SPI over J11</text>
-<text x="260.0" y="854.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">SCLK · MOSI · MISO · CSB</text>
-<rect x="40" y="892" width="440" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="260.0" y="910.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">F5288 EVB</text>
-<text x="260.0" y="928.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">28 GHz beamformer</text>
-<line x1="260" y1="650" x2="260" y2="678" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<line x1="260" y1="714" x2="260" y2="742" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<line x1="260" y1="788" x2="260" y2="816" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<line x1="260" y1="862" x2="260" y2="890" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<line x1="730" y1="484" x2="730" y2="520" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<rect x="600" y="522" width="260" height="58" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="730.0" y="547.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">ports/stm32_hal</text>
-<text x="730.0" y="565.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">HAL_SPI_TransmitReceive · GPIO CS</text>
-<rect x="600" y="610" width="260" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="730.0" y="628.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">SPI1 … SPI5</text>
-<text x="730.0" y="646.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">one bus + CS per chip</text>
-<rect x="600" y="684" width="260" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="730.0" y="702.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">F5288  × N</text>
-<text x="730.0" y="720.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">chip address per device</text>
-<line x1="730" y1="580" x2="730" y2="608" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<line x1="730" y1="654" x2="730" y2="682" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
-<text x="600" y="790" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1f2328" text-anchor="start">Legend</text>
-<rect x="600" y="802" width="26" height="16" rx="4" fill="#ddf4ff" stroke="#0969da" stroke-width="1.4"/>
-<text x="636" y="815" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">shared C core (identical on PC and MCU)</text>
-<rect x="600" y="828" width="26" height="16" rx="4" fill="#fff8c5" stroke="#bf8700" stroke-width="1.4"/>
-<text x="636" y="841" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">safety: writes locked by default</text>
-<rect x="600" y="854" width="26" height="16" rx="4" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
-<text x="636" y="867" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">platform-specific layer</text>
-<rect x="40" y="958" width="440" height="30" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="260" y="978" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636e" text-anchor="middle">cmd/f5288cli  —  read-only CLI (list / read / dump), also uses internal/lib</text>
-<path d="M 40 973 H 20 V 257 H 38" fill="none" stroke="#6e7781" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+<path d="M 496 576 V 240 Q 496 226 482 226 H 38 Q 24 226 24 240 V 924 Q 24 938 38 938 H 482 Q 496 938 496 924 V 764" fill="none" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="38" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#59636e" text-anchor="start">f5288-control  —  GUI process, sole USB owner</text>
+<rect x="270" y="64" width="210" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.2"/>
+<text x="375.0" y="84.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="middle">Claude Code / Claude Desktop</text>
+<text x="375.0" y="102.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">MCP client</text>
+<line x1="375" y1="112" x2="375" y2="138" stroke="#8250df" stroke-width="1.8" marker-end="url(#ahai)"/>
+<text x="383" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#8250df" text-anchor="start">stdio</text>
+<rect x="270" y="140" width="210" height="50" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.2"/>
+<text x="375.0" y="161.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">f5288-control mcp-bridge</text>
+<text x="375.0" y="179.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">no USB · relay only</text>
+<line x1="375" y1="190" x2="375" y2="268" stroke="#8250df" stroke-width="1.8" marker-end="url(#ahai)"/>
+<text x="367" y="206" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#8250df" text-anchor="end">local socket 0600 /</text>
+<text x="367" y="220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#8250df" text-anchor="end">named pipe (no TCP)</text>
+<rect x="40" y="270" width="210" height="48" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="145.0" y="290.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Frontend</text>
+<text x="145.0" y="308.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">HTML/CSS/JS · frontend/dist</text>
+<rect x="40" y="344" width="210" height="60" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="145.0" y="364.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Wails bindings</text>
+<text x="145.0" y="381.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636e" text-anchor="middle">window.go.app.App</text>
+<text x="145.0" y="396.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#59636e" text-anchor="middle">events spi:frame, status</text>
+<line x1="145" y1="318" x2="145" y2="342" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="270" y="270" width="210" height="48" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.2"/>
+<text x="375.0" y="290.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">MCP server</text>
+<text x="375.0" y="308.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">internal/app/mcp.go</text>
+<rect x="270" y="344" width="210" height="60" rx="6" fill="#fff8c5" stroke="#bf8700" stroke-width="1.4"/>
+<path transform="translate(282,353) scale(1.0)" d="M8 0 L16 3 V8 C16 13 12.5 16.5 8 18 C3.5 16.5 0 13 0 8 V3 Z" fill="#bf8700"/>
+<path transform="translate(282,353) scale(1.0)" d="M4.5 8.8 L7.2 11.5 L11.8 6.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="306" y="366" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#6b4a00" text-anchor="start">Permission gate</text>
+<text x="282" y="384" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#6b4a00" text-anchor="start">level: read → write → write_tx</text>
+<text x="282" y="398" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6b4a00" text-anchor="start">set only in the GUI</text>
+<line x1="375" y1="318" x2="375" y2="342" stroke="#8250df" stroke-width="1.8" marker-end="url(#ahai)"/>
+<rect x="40" y="432" width="440" height="50" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="260.0" y="453.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">internal/app  (ops)</text>
+<text x="260.0" y="471.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">UI lib.Dev + MCP lib.Dev (separate C policy ≤ level)</text>
+<line x1="145" y1="404" x2="145" y2="430" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="375" y1="404" x2="375" y2="430" stroke="#8250df" stroke-width="1.8" marker-end="url(#ahai)"/>
+<rect x="40" y="510" width="440" height="46" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="260.0" y="529.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">cgo binding</text>
+<text x="260.0" y="547.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">internal/lib</text>
+<line x1="260" y1="482" x2="260" y2="508" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="260" y1="556" x2="260" y2="582" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="600" y="450" width="260" height="58" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="730.0" y="475.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">STM32H723 firmware</text>
+<text x="730.0" y="493.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">Cortex-M7 · STM32CubeIDE</text>
+<line x1="730" y1="508" x2="730" y2="582" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="720" y="540" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="end">same source files</text>
+<text x="600" y="92" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1f2328" text-anchor="start">Legend</text>
+<rect x="600" y="106" width="26" height="16" rx="4" fill="#ddf4ff" stroke="#0969da" stroke-width="1.4"/>
+<text x="636" y="119" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">shared C core (identical on PC and MCU)</text>
+<rect x="600" y="132" width="26" height="16" rx="4" fill="#fff8c5" stroke="#bf8700" stroke-width="1.4"/>
+<text x="636" y="145" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">safety: writes locked by default</text>
+<rect x="600" y="158" width="26" height="16" rx="4" fill="#fbefff" stroke="#8250df" stroke-width="1.4"/>
+<text x="636" y="171" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">AI / MCP path</text>
+<rect x="600" y="184" width="26" height="16" rx="4" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.4"/>
+<text x="636" y="197" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">platform-specific layer</text>
+<rect x="600" y="210" width="26" height="16" rx="4" fill="none" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="636" y="223" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">process boundary</text>
+<rect x="40" y="584" width="820" height="172" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.8"/>
+<text x="56" y="610" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0a3069" text-anchor="start">f5288_lib (C99)</text>
+<text x="192" y="610" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#0a3069" text-anchor="start">shared core · no malloc / OS / float · one f5288_dev_t per chip</text>
+<rect x="56.0" y="624" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="114.0" y="645" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">proto</text>
+<rect x="190.4" y="624" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="248.4" y="645" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">regs</text>
+<rect x="324.8" y="624" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="382.8" y="645" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">safety</text>
+<rect x="459.20000000000005" y="624" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="517.2" y="645" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">dev</text>
+<rect x="593.6" y="624" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="651.6" y="645" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">gain</text>
+<rect x="728.0" y="624" width="116" height="32" rx="6" fill="#ffffff" stroke="#54aeff" stroke-width="1.2"/>
+<text x="786.0" y="645" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="normal" fill="#0a3069" text-anchor="middle">beam</text>
+<text x="786.0" y="669" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#0a3069" text-anchor="middle">(optional, float)</text>
+<rect x="56" y="676" width="788" height="34" rx="6" fill="#fff8c5" stroke="#bf8700" stroke-width="1.4"/>
+<path transform="translate(66,684) scale(1.0)" d="M8 0 L16 3 V8 C16 13 12.5 16.5 8 18 C3.5 16.5 0 13 0 8 V3 Z" fill="#bf8700"/>
+<path transform="translate(66,684) scale(1.0)" d="M4.5 8.8 L7.2 11.5 L11.8 6.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="92" y="698" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#6b4a00" text-anchor="start">Single write path / safety gate:</text>
+<text x="292" y="698" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6b4a00" text-anchor="start">writes_armed → classify (read / write / tx / forbidden) → tx_allowed → confirm → send</text>
+<rect x="56" y="718" width="788" height="28" rx="6" fill="#b6e3ff" stroke="#0969da" stroke-width="1"/>
+<text x="450.0" y="737" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="normal" fill="#0a3069" text-anchor="middle">port struct:  spi_xfer · gpio_set · delay_us · ctx</text>
+<line x1="260" y1="756" x2="260" y2="792" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="794" width="440" height="128" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="56" y="818" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" font-weight="600" fill="#1f2328" text-anchor="start">internal/ftdi</text>
+<text x="176" y="818" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="start">SPI interface · MPSSE</text>
+<rect x="344" y="803" width="122" height="22" rx="11" fill="#fff8c5" stroke="#bf8700" stroke-width="1.2"/>
+<path transform="translate(352,806) scale(0.85)" d="M8 0 L16 3 V8 C16 13 12.5 16.5 8 18 C3.5 16.5 0 13 0 8 V3 Z" fill="#bf8700"/>
+<path transform="translate(352,806) scale(0.85)" d="M4.5 8.8 L7.2 11.5 L11.8 6.2" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="414" y="818" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#6b4a00" text-anchor="middle">read-only guard</text>
+<rect x="56.0" y="836" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="66.0" y="858" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">usbfs</text>
+<text x="244.0" y="858" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">Linux</text>
+<rect x="266.0" y="836" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="276.0" y="858" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">D2XX ftd2xx.dll</text>
+<text x="454.0" y="858" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">Windows</text>
+<rect x="56.0" y="878" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="66.0" y="900" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">D2XX libftd2xx.dylib</text>
+<text x="244.0" y="900" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">macOS</text>
+<rect x="266.0" y="878" width="198.0" height="34" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="276.0" y="900" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="normal" fill="#1f2328" text-anchor="start">mock</text>
+<text x="454.0" y="900" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#59636e" text-anchor="end">emulated chip</text>
+<rect x="150" y="966" width="220" height="34" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="260.0" y="988.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">USB</text>
+<rect x="40" y="1028" width="440" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="260.0" y="1046.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">FT2232H</text>
+<text x="260.0" y="1064.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">MPSSE, channel A</text>
+<rect x="40" y="1100" width="440" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="260.0" y="1118.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">SPI over J11</text>
+<text x="260.0" y="1136.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">SCLK · MOSI · MISO · CSB</text>
+<rect x="40" y="1172" width="440" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="260.0" y="1190.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">F5288 EVB</text>
+<text x="260.0" y="1208.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">28 GHz beamformer</text>
+<line x1="260" y1="922" x2="260" y2="964" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="260" y1="1000" x2="260" y2="1026" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="260" y1="1072" x2="260" y2="1098" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="260" y1="1144" x2="260" y2="1170" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="730" y1="756" x2="730" y2="792" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="600" y="794" width="260" height="58" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="730.0" y="819.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">ports/stm32_hal</text>
+<text x="730.0" y="837.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">HAL_SPI_TransmitReceive · GPIO CS</text>
+<rect x="600" y="882" width="260" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="730.0" y="900.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">SPI1 … SPI5</text>
+<text x="730.0" y="918.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">one bus + CS per chip</text>
+<rect x="600" y="956" width="260" height="44" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="730.0" y="974.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">F5288  × N</text>
+<text x="730.0" y="992.0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="normal" fill="#59636e" text-anchor="middle">chip address per device</text>
+<line x1="730" y1="852" x2="730" y2="880" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="730" y1="926" x2="730" y2="954" stroke="#6e7781" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="1232" width="820" height="30" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="450.0" y="1252" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#59636e" text-anchor="middle">cmd/f5288cli  —  read-only CLI, separate process, links the same internal/lib + f5288_lib (also: -mock mcp-serve)</text>
 </svg>

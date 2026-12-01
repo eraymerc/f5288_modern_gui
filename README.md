@@ -44,39 +44,21 @@ The frontend (`frontend/dist`, plain JS) is described as it exists at the time o
 | **Profiles** | Save or load a JSON file of all RW registers plus the array geometry, with a diff view (profile vs. current read-back). Loading writes through the normal write path. |
 | **SPI log** | Every frame in hex with its decoded meaning (`LCL_REG_WR(chip=0x0, reg=0x6, latch=True, data=0x1100)`), its class, and whether it was blocked. |
 
-## Safety model
-
-1. **Read-only by default.** On connect, writes are locked in two independent places:
-   - the C policy (`writes_armed = 0`), and
-   - the transport guard in `internal/ftdi`, which refuses every frame that is not `LCL_REG_RD` or `LCL_LUT_RD`, and every STRB/RESETB/LNASW drive.
-
-   The STRB/RESETB/LNASW pins are not even mapped, because their ACBUS positions come only from the silkscreen and are unverified.
-2. **"Writes armed".** The UI asks for confirmation before arming. Disarming also turns TX off.
-3. **"TX / PA allowed"** is a separate switch, also confirmed, and only possible while armed. Without it, these are refused:
-   - CTRL_CFG V_TRn/H_TRn = 1, VLUT/HLUT TRn = 1;
-   - the ENV/ENH TX block enables (the recommended default 0x1F0F contains TX_PA_EN, so *Program defaults* masks it);
-   - fast beam steering with TRn = 1;
-   - STRB in TRX-toggle mode.
-4. **Always forbidden**, whatever the switches say: OTP_PROG (burns fuses), IO_TEST, SCAN_MODE, SHIFTREG_ADDR_PROG, and malformed frames.
-5. **"Confirm every write"** (optional) is a prompt in the UI before each write action. The backend only reports the flag in its status.
-6. Blocked attempts appear in the SPI log with `blocked: true`.
-
-Do not enable TX unless the RF ports are terminated.
-
-## Sensors
-
-| Rule | Detail |
-|---|---|
-| Master bias must be on | Reads check MBIAS (0x05) bit 0 first. The EVB powers up with 0x8090 (bias off), so the ADC would saturate (≈500 °C). Reads then fail with `BIAS_OFF:` and write nothing. Fix: *Program defaults* or MBIAS = 0x8093. |
-| ADC timing | The wait comes from ADC_CLK (0x0E): 2 × conversion time + 200 µs (64× averaging ≈ 1 ms per channel). DONE is per channel (START clears it; the previous value stays visible until the conversion ends), so a value is used only with DONE=1. DONE=1 with VALUE=0 is shown as invalid. *Program defaults* never writes OTP_CTRL/PCM_CTRL. |
-| Power detectors | They measure TX output power. If the polarization is not transmitting (pol EN, TRn = TX, an ENV/ENH TX block on), nothing is written and the UI shows a neutral `TX_OFF` info line. |
-| Plausibility | Temperature code ≥ 1000 or outside −40…125 °C, and PD code 0 or 1023, are shown as invalid. |
-| Accuracy | Uncalibrated (T0 = −263, datasheet §5.1): ±25 °C. |
-| Calibration | Standby (bias on, V_EN/H_EN off), known ambient temperature → *Calibrate*: T0 = T − 0.7715·D. Stored in `<user config dir>/f5288-control/config.json` and in profiles. Otherwise rejected with `NOT_STANDBY:`. |
-
 ## AI access (MCP)
 
 The GUI hosts an MCP server so Claude Code / Claude Desktop can use the app as tools. It listens only on a local socket (`$XDG_RUNTIME_DIR/f5288-control/mcp.sock`, mode 0600; Windows: a per-user named pipe). There is no TCP port. `f5288-control mcp-bridge` relays stdio to it and never opens USB; if the GUI is not running it answers "F5288 Control is not running".
+
+> **Quick start with Claude Code**
+> 1. Start the GUI (`f5288-control`) and connect a device (or "Mock"). The MCP server listens at level `read`.
+> 2. Run `claude mcp add f5288 -- <path>/f5288-control mcp-bridge`.
+> 3. In Claude Code, run `/mcp` and check that `f5288` is connected.
+>
+> Example prompts:
+> - "What is the F5288 status?" (`get_status`)
+> - "Dump all registers and compare them with the power-on state." (`dump_registers` with `compare_to_poweron`)
+> - "Preview steering to 30°: which phase codes, and where is the peak?" (`preview_steer`)
+>
+> To let Claude write, turn on "Writes armed", then click the AI badge in the top bar and choose `write` (or `write_tx`; the GUI asks for confirmation). **Stop AI** drops it back to `read` at any time.
 
 Claude Code:
 
@@ -106,6 +88,36 @@ Use the stdio entry above, not a "custom connector": custom connectors are reach
 - **Stop AI** (top bar) drops access to `read` immediately. AI frames show an "MCP" tag in the SPI log.
 - Resources: `f5288://registers`, `f5288://spi-log`, `f5288://safety`.
 - Headless test server on the emulated chip: `f5288cli -mock mcp-serve -socket <path>`.
+
+## Safety model
+
+1. **Read-only by default.** On connect, writes are locked in two independent places:
+   - the C policy (`writes_armed = 0`), and
+   - the transport guard in `internal/ftdi`, which refuses every frame that is not `LCL_REG_RD` or `LCL_LUT_RD`, and every STRB/RESETB/LNASW drive.
+
+   The STRB/RESETB/LNASW pins are not even mapped, because their ACBUS positions come only from the silkscreen and are unverified.
+2. **"Writes armed".** The UI asks for confirmation before arming. Disarming also turns TX off.
+3. **"TX / PA allowed"** is a separate switch, also confirmed, and only possible while armed. Without it, these are refused:
+   - CTRL_CFG V_TRn/H_TRn = 1, VLUT/HLUT TRn = 1;
+   - the ENV/ENH TX block enables (the recommended default 0x1F0F contains TX_PA_EN, so *Program defaults* masks it);
+   - fast beam steering with TRn = 1;
+   - STRB in TRX-toggle mode.
+4. **Always forbidden**, whatever the switches say: OTP_PROG (burns fuses), IO_TEST, SCAN_MODE, SHIFTREG_ADDR_PROG, and malformed frames.
+5. **"Confirm every write"** (optional) is a prompt in the UI before each write action. The backend only reports the flag in its status.
+6. Blocked attempts appear in the SPI log with `blocked: true`.
+
+Do not enable TX unless the RF ports are terminated.
+
+## Sensors
+
+| Rule | Detail |
+|---|---|
+| Master bias must be on | Reads check MBIAS (0x05) bit 0 first. The EVB powers up with 0x8090 (bias off), so the ADC would saturate (≈500 °C). Reads then fail with `BIAS_OFF:` and write nothing. Fix: *Program defaults* or MBIAS = 0x8093. |
+| ADC timing | The wait comes from ADC_CLK (0x0E): 2 × conversion time + 200 µs (64× averaging ≈ 1 ms per channel). DONE is per channel (START clears it; the previous value stays visible until the conversion ends), so a value is used only with DONE=1. DONE=1 with VALUE=0 is shown as invalid. *Program defaults* never writes OTP_CTRL/PCM_CTRL. |
+| Power detectors | They measure TX output power. If the polarization is not transmitting (pol EN, TRn = TX, an ENV/ENH TX block on), nothing is written and the UI shows a neutral `TX_OFF` info line. |
+| Plausibility | Temperature code ≥ 1000 or outside −40…125 °C, and PD code 0 or 1023, are shown as invalid. |
+| Accuracy | Uncalibrated (T0 = −263, datasheet §5.1): ±25 °C. |
+| Calibration | Standby (bias on, V_EN/H_EN off), known ambient temperature → *Calibrate*: T0 = T − 0.7715·D. Stored in `<user config dir>/f5288-control/config.json` and in profiles. Otherwise rejected with `NOT_STANDBY:`. |
 
 ## Install and run
 

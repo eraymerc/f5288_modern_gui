@@ -141,6 +141,7 @@ PC uygulaması (Go/Wails) ── cgo ──► f5288_lib (bu klasör) ◄── 
 ```
 
 `internal/lib/core_*.c` dosyaları bu klasördeki dosyaları doğrudan `#include` eder. Böylece PC ve MCU derlemeleri birebir aynı kaynak kodu derler.
+Uygulamanın MCP (yapay zekâ) yolu da burada biter: yazmaları aynı tek yazma yolundan ve güvenlik kapısından geçer; politikası verilen MCP seviyesini asla aşmayan ayrı bir `f5288_dev_t` kullanılır.
 
 ## Testler: Python referansıyla bayt eşitliği
 

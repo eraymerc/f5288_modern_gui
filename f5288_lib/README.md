@@ -141,6 +141,7 @@ PC app (Go/Wails) ── cgo ──► f5288_lib (this directory) ◄── HAL 
 ```
 
 `internal/lib/core_*.c` simply `#include` the files of this directory, so the PC build and the MCU build compile identical sources.
+The app's MCP (AI) path also ends here: its writes go through the same single write path and safety gate, on a separate `f5288_dev_t` whose policy never exceeds the granted MCP level.
 
 ## Tests: byte equality with the Python reference
 
