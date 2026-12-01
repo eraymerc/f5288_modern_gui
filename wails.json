@@ -1,0 +1,16 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "f5288-control",
+  "outputfilename": "f5288-control",
+  "frontend:dir": "frontend",
+  "frontend:install": "",
+  "frontend:build": "",
+  "wailsjsdir": "./build/wailsjs",
+  "author": {
+    "name": "F5288 bitirme project"
+  },
+  "info": {
+    "productName": "F5288 EVB Control (unofficial)",
+    "comments": "Unofficial control software for the F5288 EVB. Not affiliated with Renesas or Axiro."
+  }
+}

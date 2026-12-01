@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=F5288 Control
+Comment=Unofficial F5288 EVB control app
+Exec=f5288-control
+Icon=f5288-control
+Terminal=false
+Categories=Development;Electronics;

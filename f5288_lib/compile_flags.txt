@@ -1,0 +1,7 @@
+-std=c99
+-I.
+-Iports/stm32_hal
+-Iports/stm32_hal/stub_hal
+-DSTM32H723xx
+-Wall
+-Wextra

@@ -1,0 +1,7 @@
+-std=c99
+-I../..
+-I.
+-Istub_hal
+-DSTM32H723xx
+-Wall
+-Wextra

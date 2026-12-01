@@ -1,0 +1,147 @@
+# F5288 temperature ADC reads 0 (-263 C) - read-only diagnosis, 2026-12-01
+# Tools: f5288cli (read-only build) only.  Frames sent: LCL_REG_RD only (no LUT reads, no writes,
+# no STRB/RESETB/LNASW).  ftdi_sio re-attached after every run (f5288cli list: driver=ftdi_sio).
+# Files: regdump_after_gui_2026-12-01_diag.csv (full dump), reread_2026-12-01_diag.txt (re-reads).
+
+## 1. Diff vs power-on (../eval_board/regdump_poweron_2026-12-01.csv)
+reg   name          now     power-on  note
+0x05  MBIAS         0x8093  0x8090    MBIAS_EN=1, VBG_SEL=1 (recommended)
+0x0E  ADC_CLK       0x6B30  0x0B30    ADC_AVG 0 -> 6 (64x averaging)  <-- key
+0x0F  OTP_CTRL      0x0000  0x0014    OTP_POR 1->0, OTP_CUR 1->0 (written by Program defaults)
+0x10  PCM_CTRL      0x0000  0x0038    PCM_CLK_DIV 7 -> 0
+0x20  ENV           0x000F  0xFFFF    TX bits 12:8 = 0, RX 3:0 = 1
+0x30  ENH           0x000F  0xFFFF    TX bits 12:8 = 0, RX 3:0 = 1
+0x21/0x31 RXx_LNA   0x0BA8  0x0428    recommended default
+0x22/0x32 RXx_PS_VGA 0x020C 0x0204    recommended default
+0x25/0x35 TXx_PA    0x1CB7  0x1BB7    bias setting only (PA not enabled)
+0x26/0x36 TXx_DRV   0x00E9  0x06C7    bias setting only
+0x27/0x37 TXx_PS_VGA 0x0C5C 0x0C33    bias setting only
+0x40,0x50,0x54,0x58,0x5C RX*_SET 0x40FF  0x00FF  default
+0x44  RXV2_SET      0x75FF  0x00FF    non-default RX phase (user beam setting)
+0x48  RXV3_SET      0x6AFF  0x00FF    non-default RX phase
+0x4C  RXV4_SET      0x5FFF  0x00FF    non-default RX phase
+0x43..0x5F TX*_BIAS 0x000C  0x0004    TX_GAIN_MODE=1 (bias only)
+0x60..0x7F DATA_ADC 0x0400  0x0000    ALL 32: DONE=1, VALUE=0
+Unchanged: 0x00 CTRL_CFG=0x0000, 0x01/0x02 VLUT/HLUT=0x000F, 0x06 SENS_EN=0x0000,
+0x07 SENS_CTRL=0x0630, 0x0B/0x0C ADC_SEL1/2=0x0000, 0x0D ADC_CTRL=0x0000, 0x18-0x1F DATA_OTP all 0x0000.
+
+TX state: SAFE.  ENV/ENH bits 12:8 (TX_PA/DA/PS/VGA2/VGA1_EN) = 0; CTRL_CFG = 0x0000 (V_EN=H_EN=0,
+V_TRn=H_TRn=0 = RX); VLUT/HLUT TRn[14] = 0.  (Power-on was ENV/ENH = 0xFFFF, i.e. now safer than POR.)
+
+## 2. Re-reads (3 passes, 2 s apart): 0x70, 0x60-0x67 = 0x0400 every time; 0x0D = 0x0000,
+0x05 = 0x8093, 0x0E = 0x6B30, 0x06 = 0x0B = 0x0000.  Nothing changes; reading does NOT clear DONE.
+(Whether VALUE is cleared on read cannot be seen - it is already 0.  Irrelevant anyway: the app returns
+the first DONE=1 word and sens_save never reads 0x70.)
+
+## 3. Key observation
+All 32 result registers hold DONE=1, VALUE=0 - including 0x68-0x6F and 0x71-0x7F, which neither the
+temperature path (selects only 0x70) nor the PDET path (PD+PDREF of one pol) ever selects.  So on this
+silicon DONE is NOT a per-channel "fresh result" flag; it is a global/sticky status that is already 1
+when a new START is written.  Datasheet 8.59 only says "DONE: ADC status"; 5.1.1-5.1.4 never use DONE -
+they say "wait up to N x 16 clock cycles before fetching" and then read bits [9:0].
+
+## 4. Timing (supporting evidence)
+Bus: f5288cli read vs dump, 5 runs each, minima 53.7 ms vs 68.0 ms -> ~125 us per SPI frame (USB HS
+microframe).  GUI is slower (OnFrame -> ui.Emit runs synchronously in goSpiXfer).
+cb_delay is real: callbacks.go:56 time.Sleep(us).
+f5288_read_temp_code: 3 write frames -> sleep 100 us -> read 0x70.  First DONE sample ~0.2-0.4 ms after
+the START frame.  sens_restore (5 frames, ADC_CTRL first) writes 0x0D=0 ~0.35-0.6 ms after START.
+Conversion time (8.13 + 5.1.1 note "16 clocks per digitization"):
+  BASE_CLK = OSC/(N+1), N=0xB -> OSC/12 (8.13 says OSC_60MHz; 8.12 says OSC_FREQ=0 -> 80 MHz)
+  ADC clock period = (HIGH+1 + LOW+1) BASE = 5 BASE -> 1.0 us (60 MHz) / 0.75 us (80 MHz)
+  ADC_AVG=0 (POR 0x0B30): 16 clk  ->  12-16 us   (finishes before the first poll)
+  ADC_AVG=6 (0x6B30):  64x16 clk  -> 0.77-1.02 ms (+osc start-up)  (NOT finished at first poll,
+                                                   and aborted by the restore)
+=> With 0x6B30 the poll returns on the stale DONE=1 and VALUE=0, then ADC_CTRL=0 kills the
+conversion.  Program defaults changed 0x0E 0x0B30 -> 0x6B30, which matches "first reads non-zero,
+later always 0" (order to be confirmed by the user).
+
+## 5. Ranked hypotheses
+H1 HIGH  Stale-DONE early return + restore abort (code/timing bug), exposed by ADC_AVG=6.
+         Evidence: section 3 + 4.  Mechanism needs START (or stop) to clear VALUE while DONE stays 1;
+         which of the two clears VALUE is not determinable read-only (fix is the same).
+H2 MED   Separate problem: the earlier ~500 C reads (D ~ 989) are also not a real temperature
+         (room temp should give D ~ 373 = 0x175).  Candidates: TSENS_EN and START in the same batch
+         (~125 us apart, sensor not settled) with no averaging, or a bias/sensor issue.  H1 does not
+         explain it.  Test B4 separates it.
+H3 LOW-MED ADC really converts to 0 (wrong clock/averaging combination, missing CHOPPER/TSENS_CHOPPER,
+         ADC_I_2X...).  Cannot be excluded read-only; test B4/C.
+H4 LOW   START edge: 0x0D saved value is 0x0000, so each run gives 0->1; not the present cause, but the
+         code would fail if 0x0D were ever left at 0x0081 (restore writes it back verbatim).
+H5 LOW   OTP_CTRL 0x0014 -> 0x0000 by Program defaults: DATA_OTP 0x18-0x1F are 0x0000 both before and
+         after, so no trim data is visible/lost.
+H6 LOW   SCTAT_EN=0 / VBG_SEL: datasheet recommended MBIAS 0x8093 has SCTAT_EN=0 and 5.1 says
+         "master bias enabled" is the standby condition for calibration.
+Clear-on-read of 0x70: excluded as cause.
+
+## 6. Code findings
+f5288_lib/f5288_dev.c:333-343  adc_wait trusts DONE, which is global/sticky -> returns before the
+                               conversion; no wait derived from ADC_CLK.
+f5288_lib/f5288_dev.c:397-398  sens_restore right after the (premature) return writes ADC_CTRL=0 and
+                               aborts the running conversion.
+f5288_lib/f5288_dev.c:433-437  same bug in f5288_read_pdet_codes (it also selects 8 channels: PD+PDREF,
+                               0x0F0F/0xF0F0 -> 8 x 1 ms at AVG=6).
+f5288_lib/f5288_dev.c:384,313  no guaranteed START 0->1 edge; restore writes saved ADC_CTRL incl.
+                               START=1 if it was set.
+internal/app/sensors.go:103-116 tempRead treats code 0 as a real value (-263 C); pdRead treats 0 as
+                               "no reading".
+internal/ftdi/mock.go:102-125  mock completes instantly and sets DONE only on selected channels, so
+                               tests cannot catch this; its "ADC saturates at power-on on the real EVB"
+                               comment is unverified.
+internal/app/app.go:442+       Program defaults also rewrites OTP_CTRL (0x0014->0) and PCM_CTRL;
+                               consider excluding 0x0F/0x10 (side note).
+
+## 7. Manual WRITE test (for the USER, later; NOT executed).  Only 0x05-0x0E.  Never TX.
+Preconditions (read): 0x05=0x8093, 0x0E=0x6B30, 0x0D=0x0000, 0x20=0x30=0x000F, 0x00=0x0000, 0x70=0x0400.
+Writes armed, TX NOT allowed.  Each GUI click is >100 ms, so conversions have time to finish.
+Plausible room-temp code: D 340-410 (0x154-0x19A) -> 0x70 reads 0x0554-0x059A.
+
+Test A (app-only, quickest discriminator for H1)
+ A1 write 0x0E=0x0B30 (AVG=0)               read 0x0E -> 0x0B30
+ A2 app "Read temperature" x3                H1: non-zero code (0x054x-0x059x, or ~989 if H2);
+                                             still -263 -> H1 rejected, go to B/C
+ A3 write 0x0E=0x6B30                         read 0x0E -> 0x6B30
+Test B (manual 5.1.4 without the restore race)
+ B0 read 0x70 -> 0x0400
+ B1 write 0x06=0x1100                         read -> 0x1100
+ B2 write 0x0B=0x0001                         read -> 0x0001
+ B3 write 0x0D=0x0081                         read -> 0x0081 (START level) or 0x0080 (self-clear): note it
+ B4 wait >=1 s; read 0x70 x3, 0x71, 0x60
+      0x0554..0x059A  -> ADC+sensor fine; H1 confirmed (wait-only fix)
+      0x07Dx..0x07FF  -> ~1000-1023: H2 (bias/sensor saturation), separate fix
+      0x0400          -> genuine zero conversion: H3 -> Test C
+      0x0000 (DONE=0) -> conversion never ends: clock/oscillator -> Test C1
+      0x71/0x60: 0x0400 -> START resets all channels; 0x0000 -> only selected ones are touched
+ B5 write 0x0D=0x0000; read 0x70            VALUE kept -> stop does not clear (START clears);
+                                             0x0400 -> stop clears VALUE (must read before restore)
+ B6 write 0x0D=0x0081; wait 1 s; read 0x70   same value as B4 (+-few codes) -> repeatable
+ B7 cleanup: 0x0D=0x0000, 0x06=0x0000, 0x0B=0x0000; read each -> 0x0000
+Test C (only if B4 = 0x0400/0x0000/saturated; one change at a time, run B1-B7 after each, revert)
+ C1 ADC sanity with known inputs, no sensor: 0x0B=0x0800 (EXT3 = VDD/2 ~1.25 V) then 0x0D=0x0081,
+    wait, read 0x7B (EXT3 = ADC_SEL1 bit 11 -> 0x70+11).  Non-zero (~0x0400|~850 if Vref 1.5 V) -> ADC works,
+    problem is the sensor path.  0 -> ADC/clock problem.  Revert 0x0B=0, 0x0D=0.
+ C2 slower oscillator: 0x0D=0x0181 (OSC_FREQ=1, 40 MHz) in B3.
+ C3 chopper: 0x07=0x0631 (TSENS_CHOPPER_EN) and/or 0x0D=0x0085; revert 0x07=0x0630.
+ C4 0x0D=0x0083 (ADC_I_2X).
+ C5 last resort, master bias: 0x05=0x8193 (SCTAT_EN=1); revert 0x05=0x8093.
+
+## 8. Proposed code fixes (NOT applied)
+F1 (H1) f5288_dev.c: wait the computed conversion time before trusting DONE.
+   static uint32_t adc_conv_us(uint16_t clk, unsigned nch) {
+       unsigned avg = (clk >> 12) & 7, n = (clk >> 8) & 0xF, hi = (clk >> 4) & 0xF, lo = clk & 0xF;
+       uint32_t samples = 1u << (avg == 7 ? 6 : avg);           /* 8.13 */
+       /* 16 ADC clocks/digitization (5.1.1); worst case BASE = 60 MHz/(N+1) */
+       uint64_t ns = (uint64_t)samples * 16u * (hi + lo + 2u) * (n + 1u) * 1000u / 60u;
+       return (uint32_t)((ns * nch) / 1000u) + 1u;
+   }
+   read_temp_code: read 0x0E; frames {0x0D<-0x0000, 0x06<-0x1100, 0x0B<-0x0001, 0x0D<-0x0081};
+   delay(2*adc_conv_us(clk,1) + 200); then adc_wait (DONE still checked); only then restore.
+   read_pdet_codes: same with nch = popcount(ADC_SEL2 value) (8 per polarization).
+F2 (H1/H3) treat DONE=1 && VALUE==0 as "no conversion": return F5288_ERR_TIMEOUT (or a new
+   ERR_ADC) instead of code 0; sensors.go tempRead: code <= 0 -> Valid=false, "ADC code 0: no reading".
+F3 (H4) guarantee the START edge (0x0D<-0 before 0x0081, part of F1) and restore ADC_CTRL with
+   START cleared: saved[4] & ~0x0001.
+F4 (H2, only if B4 saturates) add settling: write 0x06 (TSENS_EN), delay ~1 ms, then 0x0B/0x0D;
+   or keep ADC_AVG=6 averaging.  Re-evaluate with test results.
+F5 mock.go adc(): model conversion time and a global sticky DONE so the C tests exercise F1/F2.
+F6 (side) Program defaults: skip OTP_CTRL (0x0F) and PCM_CTRL (0x10).

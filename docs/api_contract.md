@@ -1,0 +1,116 @@
+# Go ↔ Frontend API contract (Wails v2)
+
+Owner: designer (main session). Both agents implement against this file; change it only via the designer.
+
+- Bound struct: `internal/app.App` → JS: `window.go.app.App.<Method>(...)` (returns a Promise; Go `error` → rejected Promise with message string).
+- Events: Go emits with `runtime.EventsEmit`, JS listens with `window.runtime.EventsOn`.
+- Frontend lives in `frontend/dist/` as plain static files (no npm, no build step). Go embeds `//go:embed all:frontend/dist`.
+- Frontend must also run in a normal browser without Wails: `frontend/dist/js/api.js` uses `window.go.app.App` if present, else an in-JS mock implementing this same contract.
+- All numbers are plain JSON numbers. Register addresses/values are integers (UI formats hex). Polarization `"V"|"H"`, channel `1..4`, mode `"rx"|"tx"`.
+
+## Types
+
+```
+DeviceInfo   { id: string, kind: "ftdi"|"mock", serial: string, description: string }
+ChipInfo     { chipId: int, chipIdHex: string, idClass: int, freqGHz: number,
+               baseRev: int, metalRev: int, variant: int, address: int,
+               spiHz: number, backend: string }          // backend: "usbfs"|"d2xx"|"mock"
+Status       { connected: bool, device: DeviceInfo|null, chip: ChipInfo|null,
+               writesArmed: bool, txAllowed: bool, confirmEveryWrite: bool }
+FieldDef     { name: string, msb: int, lsb: int, access: string, desc: string }
+RegDef       { addr: int, name: string, title: string, access: "RW"|"RO"|"WO",
+               default: int, fields: FieldDef[] }
+RegValue     { addr: int, value: int, ok: bool, error: string }
+WriteClass   { class: "read"|"write"|"tx"|"forbidden", reasons: string[] }
+WriteResult  { ok: bool, class: WriteClass, error: string }
+ChannelState { pol: "V"|"H", ch: int, mode: "rx"|"tx", enabled: bool,
+               phaseCode: int, phaseDeg: number, gainCode: int, gainDb: number }
+Element      { xMm: number, yMm: number }
+ArrayConfig  { freqGHz: number, elements: Element[] }    // index i → channel i+1
+PatternPoint { thetaDeg: number, dB: number }
+SteerPreview { thetaDeg: number, phiDeg: number, phaseCodes: int[], phaseDeg: number[],
+               pattern: PatternPoint[], achievedThetaDeg: number }
+LutEntry     { index: int, thetaDeg: number, phiDeg: number, phaseCodes: int[], gainCodes: int[] }
+SensorRead   { name: string, raw: int, value: number, unit: string,
+               valid: bool, note: string }   // valid=false → UI shows "invalid" + note, not the number
+TempCal      { t0: number, calibrated: bool, knownC: number, code: int }  // t0 default -263 (typical)
+SpiFrame     { ts: number, dir: "tx"|"rx", hex: string, mode: string, decoded: string,
+               class: string, blocked: bool }
+ProfileDiff  { addr: int, name: string, current: int, other: int }[]
+```
+
+## Methods
+
+Connection
+- `ListDevices() → DeviceInfo[]` (always includes one `mock` entry)
+- `Connect(id: string) → ChipInfo`
+- `Disconnect() → void`
+- `GetStatus() → Status`
+
+Safety (UI shows its own confirm dialog *before* calling the enabling setters; backend still enforces every rule)
+- `SetWritesArmed(on: bool) → Status`
+- `SetTxAllowed(on: bool) → Status`
+- `SetConfirmEveryWrite(on: bool) → Status`
+- `ClassifyWrite(addr: int, value: int) → WriteClass` (pure, no hardware; UI uses it to warn before writing)
+
+Registers
+- `RegisterMap() → RegDef[]`
+- `ReadRegister(addr: int) → RegValue`
+- `ReadAll() → RegValue[]`
+- `WriteRegister(addr: int, value: int) → WriteResult`
+- `ProgramDefaults() → WriteResult[]` (TX bits masked unless txAllowed)
+- `ExportCSV() → string` (opens save dialog, returns path or "" if cancelled)
+
+Channels
+- `GetChannels() → ChannelState[]` (8 entries: V1..V4, H1..H4)
+- `SetChannel(pol, ch, mode, enabled: bool, phaseDeg: number, gainDb: number) → ChannelState`
+- `SetPolarization(pol, enabled: bool, mode) → ChannelState[]`
+
+Beam
+- `GetArray() → ArrayConfig` / `SetArray(cfg: ArrayConfig) → ArrayConfig`
+- `PreviewSteer(thetaDeg, phiDeg) → SteerPreview` (pure math, no hardware)
+- `Steer(pol, mode, thetaDeg, phiDeg) → ChannelState[]`
+- `BuildLut(angles: {thetaDeg, phiDeg}[]) → LutEntry[]` (pure)
+- `WriteLut(pol, mode, entries: LutEntry[]) → WriteResult`
+- `ReadLut(pol, ch: int, index: int) → RegValue`
+- `FastBeamStep(pol, mode, index: int) → WriteResult`
+
+Sensors (start ADC = register writes → requires writesArmed)
+- `ReadTemperature() → SensorRead`
+- `ReadPowerDetectors(pol) → SensorRead[]`
+- Both reads first check MBIAS_EN (reg 0x05 bit 0). If the master bias is off they do NOT start the ADC and
+  reject with an error whose message starts with `BIAS_OFF:` (UI shows "Master bias is off — program defaults
+  or set MBIAS 0x05 = 0x8093 first" with a button that jumps to Registers/Program defaults).
+- Plausibility: temperature code ≥ 1000 or result outside −40…125 °C → `valid:false`, note explains
+  (saturated / out of range). PD code 0 or ≥ 1023 → `valid:false`.
+- `GetTempCalibration() → TempCal`
+- `CalibrateTemperature(knownC: number) → TempCal` (datasheet §5.1 single-point: reads code D in standby,
+  T0 = knownC − 0.7715·D; requires writesArmed, bias on, and all RF channels disabled — otherwise reject with
+  `NOT_STANDBY:` message). T0 is stored in the app config and included in saved profiles.
+- `ResetTempCalibration() → TempCal` (back to typical −263)
+
+Profiles
+- `SaveProfile() → string` (save dialog → path)
+- `LoadProfile() → Status` (open dialog; applies via the normal write path)
+- `DiffProfile() → ProfileDiff` (open dialog; compares with current readback)
+
+## Events
+- `spi:frame` → `SpiFrame` (every frame, including blocked ones with `blocked: true`)
+- `status` → `Status` (on any change)
+- `error` → `{ message: string }`
+
+## Clarifications (designer decisions, 2026-12-01)
+1. `gainDb`: 0 = maximum gain, negative = attenuation (TX −29.2…0 dB, RX −15.5…0 dB).
+2. `RegDef.access`: all fields RO → "RO", all WO → "WO", anything else → "RW".
+3. `confirmEveryWrite`: the **UI** shows the prompt (single place in `api.js`). The backend keeps the flag for `Status` only and shows **no** native dialog.
+4. `ChannelState` gains `polEnabled: bool` (CTRL_CFG V_EN / H_EN). `SetChannel(enabled)` changes **only that channel's own enable bit** (VLUT[3:0] / HLUT[3:0] Vn_EN/Hn_EN, datasheet §8.2/§8.3; ENV/ENH are per-polarization block enables) — never the polarization enable, never other channels. Polarization enable is only changed by `SetPolarization`.
+5. Cancelled file dialogs (`SaveProfile`, `LoadProfile`, `DiffProfile`, `ExportCSV`): reject with the message `cancelled`; UI shows nothing.
+6. `SpiFrame.ts`: milliseconds since Unix epoch.
+7. `PatternPoint`: cut in the φ plane, θ −90…90° in 1° steps, normalized dB, floor −40 dB.
+8. Calibration "standby" (`NOT_STANDBY`): master bias on AND, for each polarization, NOT (CTRL_CFG pol EN set AND any ENV/ENH block enable set).
+9. Power detectors with TX off (designer decision): `ReadPowerDetectors(pol)` first checks (read-only) whether that
+   polarization is actually transmitting — CTRL_CFG pol EN = 1, pol TRn = TX, and the ENV/ENH TX block enables set.
+   If not, it does **not** start the ADC (no writes at all) and returns 4 `SensorRead` with `valid:false`,
+   `raw:0`, and `note` starting with `TX_OFF:` ("TX is off — power detectors measure TX output power; nothing to
+   measure"). This is **information, not an error**: the UI shows a neutral info state (ⓘ, muted colour, no red,
+   no toast), keeps the PD tiles at "—", and shows one info line above the PD tiles instead of per-tile errors.

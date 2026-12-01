@@ -17,6 +17,8 @@ const char *f5288_strerror(int err)
     case F5288_ERR_IO: return "I/O error";
     case F5288_ERR_NOPIN: return "pin not available";
     case F5288_ERR_TIMEOUT: return "timeout";
+    case F5288_ERR_BIAS_OFF: return "master bias off (MBIAS 0x05 bit 0 = 0)";
+    case F5288_ERR_ADC_NODATA: return "no valid ADC conversion (DONE=1, VALUE=0)";
     default: return "unknown error";
     }
 }

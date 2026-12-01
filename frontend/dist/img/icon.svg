@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>F5288 Control</title>
+  <!-- Master icon (used for 48 px and up; icon-small.svg covers 16/24/32).
+       Accent #2160c4 is the light-theme accent property in frontend/dist/css/app.css;
+       tint #8bb2f5 is the dark-theme accent-hover from the same file. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#0c1a33"/>
+      <stop offset="1" stop-color="#2160c4"/>
+    </linearGradient>
+    <!-- Dual-polarised element: H and V feeds drawn as a cross. -->
+    <path id="el" d="M-17 -56h34v39h39v34h-39v39h-34v-39h-39v-34h39z"/>
+  </defs>
+
+  <!-- Squircle tile -->
+  <path fill="url(#tile)" d="M512 0C944 0 1024 80 1024 512C1024 944 944 1024 512 1024C80 1024 0 944 0 512C0 80 80 0 512 0Z"/>
+
+  <!-- Mark, centred on its bounding box and scaled to an ~11% safe margin. -->
+  <g transform="translate(512 512) scale(1.07) translate(-456 -506)">
+
+    <!-- Radiation pattern from the array phase centre, steered 25 deg off broadside.
+         Outer contour in the tint, main beam in white. -->
+    <g transform="translate(430 716) rotate(25)">
+      <path fill="#8bb2f5" d="M0 0C-150 -110 -190 -330 -180 -440C-168 -560 -95 -620 0 -620C95 -620 168 -560 180 -440C190 -330 150 -110 0 0Z"/>
+      <path fill="#ffffff" d="M0 0C-70 -90 -92 -260 -88 -350C-84 -445 -48 -500 0 -500C48 -500 84 -445 88 -350C92 -260 70 -90 0 0Z"/>
+    </g>
+
+    <!-- 4-element array on a ground plane; phase centre x = 430 -->
+    <rect x="118" y="852" width="624" height="24" rx="12" fill="#8bb2f5"/>
+    <g fill="#ffffff">
+      <use xlink:href="#el" x="196" y="776"/>
+      <use xlink:href="#el" x="352" y="776"/>
+      <use xlink:href="#el" x="508" y="776"/>
+      <use xlink:href="#el" x="664" y="776"/>
+    </g>
+  </g>
+</svg>

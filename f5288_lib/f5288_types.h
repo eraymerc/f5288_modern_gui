@@ -29,6 +29,10 @@ extern "C" {
 #define F5288_ERR_IO         (-7)  /* port spi_xfer / gpio_set failed        */
 #define F5288_ERR_NOPIN      (-8)  /* port has no gpio_set                   */
 #define F5288_ERR_TIMEOUT    (-9)  /* e.g. ADC DONE bit never set            */
+#define F5288_ERR_BIAS_OFF   (-10) /* master bias off (MBIAS_EN = 0): sensors
+                                      would read a saturated ADC (5.1, 8.4)  */
+#define F5288_ERR_ADC_NODATA (-11) /* ADC result DONE=1 but VALUE=0: no valid
+                                      conversion (DONE is sticky on this die) */
 
 /* Polarisation: HVn bit in the SPI frames (datasheet 7.1.4-7.1.8). */
 #define F5288_POL_V 0

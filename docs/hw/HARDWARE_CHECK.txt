@@ -1,0 +1,26 @@
+# Read-only hardware check, 2026-12-01 (Go usbfs transport + f5288_lib via cgo)
+# Only LCL_REG_RD / LCL_LUT_RD frames were sent. ftdi_sio re-attached after every run (also after SIGINT).
+
+$ f5288cli -serial FT9EXKR7 read 0x08
+device: FT2232H FT9EXKR7 (usbfs /dev/bus/usb/003/007, ch A), SPI 1000 kHz (read-only)
+reg 0x08 = 0x1421  CHIP_ID (8.7): ID_CLASS[15:14]=0x0; ID_FREQ[13:12]=0x1; BASE_REV[11:8]=0x4; METAL_REV[7:4]=0x2; VARIANTS[3:0]=0x1
+
+$ f5288cli -serial FT9EXKR7 dump -out docs/hw/regdump_go_usbfs_2026-12-01.csv -compare ../eval_board/regdump_poweron_2026-12-01.csv
+device: FT2232H FT9EXKR7 (usbfs /dev/bus/usb/003/007, ch A), SPI 1000 kHz (read-only)
+CHIP_ID = 0x1421  (CHIP_ID (8.7): ID_CLASS[15:14]=0x0; ID_FREQ[13:12]=0x1; BASE_REV[11:8]=0x4; METAL_REV[7:4]=0x2; VARIANTS[3:0]=0x1)
+wrote 114 registers to docs/hw/regdump_go_usbfs_2026-12-01.csv
+compare with ../eval_board/regdump_poweron_2026-12-01.csv: 114 registers, 114 identical, 0 differ in stable registers, 0 differ in volatile (ADC/PCM data) registers
+
+$ cmp docs/hw/regdump_go_usbfs_2026-12-01.csv ../eval_board/regdump_poweron_2026-12-01.csv
+(no output: byte-identical CSV files)
+
+$ f5288cli -serial FT9EXKR7 -hz 4000000 read 0x07
+device: FT2232H FT9EXKR7 (usbfs /dev/bus/usb/003/007, ch A), SPI 3750 kHz (read-only)
+reg 0x07 = 0x0630  SENS_CTRL (8.6): PD_BIAS_BUF_PROF[11:10]=0x1; PD_BIAS_BUF_CTRL[9:7]=0x4; PD_BIAS_PROF[6:5]=0x1; PD_BIAS_CTRL[4:2]=0x4; PD_BIAS_EN[1]=0x0; TSENS_CHOPPER_EN[0]=0x0
+
+$ f5288cli -serial FT9EXKR7 lutread 1 V 0
+device: FT2232H FT9EXKR7 (usbfs /dev/bus/usb/003/007, ch A), SPI 1000 kHz (read-only)
+LUT V ch1 addr 0 = 0x0FD3
+(uninitialised SRAM content after power-on)
+
+SIGINT 50 ms into a dump: exit 130, 'signal interrupt - releasing device', interface 0 driver = ftdi_sio afterwards.
