@@ -40,7 +40,7 @@ Arayüz (`frontend/dist`, sade JS) bu metnin yazıldığı andaki haliyle anlat�
 |---|---|
 | **Bağlantı çubuğu** | Cihaz seçimi (FTDI seri numaraları ve "Mock"), bağlan/kes, çözülmüş CHIP_ID (sınıf / 26-28-39 GHz / revizyonlar), adres, bağlantı durumu ve güvenlik anahtarları. |
 | **Kanallar** | V1–V4 ve H1–H4 için kartlar: faz (derece ve 6 bitlik kod, 5,625° LSB), kazanç (0 dB = en yüksek, negatif = zayıflatma; datasheet Tablo 5/7) ve kanalın kendi etkinleştirme biti (VLUT/HLUT, §8.2/8.3). Her polarizasyonun kendi etkinleştirme ve RX/TX anahtarı vardır (CTRL_CFG V_EN/H_EN, V_TRn/H_TRn). Kanal ancak ikisi de açıkken aktiftir. |
-| **Hüzme yönlendirme** | θ/φ girişleri ve canlı kutupsal + Kartezyen dizi faktörü grafiği (`PreviewSteer`); düzenlenebilir dizi geometrisinden (mm cinsinden eleman konumları, frekans) hesaplanır. "Apply to hardware" dört SET register'ını yazar. LUT oluşturucu bir açı listesi (veya tarama) hazırlar, bunu LCL_LUT_WR ile yazar ve hızlı hüzme yönlendirme ile elle ya da otomatik olarak adımlar. |
+| **Hüzme yönlendirme** | θ/φ girişleri ve canlı kutupsal + Kartezyen dizi faktörü grafiği (`PreviewSteer`); düzenlenebilir dizi geometrisinden (mm cinsinden eleman konumları, frekans) hesaplanır. "Apply to hardware" dört SET register'ını yazar. LUT oluşturucu bir açı listesi (veya tarama) hazırlar, bunu LCL_LUT_WR ile yazar ve hızlı hüzme yönlendirme ile elle ya da otomatik olarak adımlar. **Canlı hüzme (donanım)**, çipte gerçekten ayarlı olan kodları, etkinleştirmeleri ve kazançları geri okur (salt okuma) ve bu deseni kesikli önizlemenin üzerine düz çizgiyle çizer; tepe / tahmini açı ve "Önizlemeye kopyala" vardır. Yalnızca yazma çerçevelerinden (arayüz veya YZ) sonra yenilenir. |
 | **Sensörler** | Çekirdek sıcaklığı (datasheet 5.1.4) ve TX güç dedektörleri (5.1.1/5.1.2); kutucuklar ve son N ölçümün grafikleri, isteğe bağlı otomatik yenileme. ADC'yi başlatmak bir register yazması olduğu için **Writes armed** gerekir. |
 | **Register'lar (uzman)** | 114 register'ın hepsi: okuma / tümünü okuma, arama ve filtreler (≠ varsayılan, RW, RO), alan çözümü ve alan düzenleyici (kilitli), önerilen varsayılanlarla karşılaştırma, *Program defaults*, `dump_regs.py` ile aynı biçimde CSV dışa aktarma. Kaydedilmiş bir durumla karşılaştırma Profiller ekranındadır. |
 | **Profiller** | Tüm RW register'ları ve dizi geometrisini JSON olarak kaydetme veya yükleme; fark görünümü (profil ve mevcut geri okuma). Yükleme normal yazma yolundan geçer. |
@@ -79,7 +79,7 @@ Claude Desktop (`claude_desktop_config.json`, yerel stdio sunucusu):
 | Seviye (yalnızca GUI'den) | Araçlar | Ek koşul |
 |---|---|---|
 | `off` | sunucu dinlemiyor | — |
-| `read` (her açılışta varsayılan) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `preview_steer`, `read_lut`, `get_register_info` | — |
+| `read` (her açılışta varsayılan) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `get_live_beam`, `preview_steer`, `read_lut`, `get_register_info` | — |
 | `write` | + `set_channel`, `set_polarization`, `steer_beam`, `build_and_write_lut`, `fast_beam_step`, `program_defaults`, `read_temperature`, `read_power_detectors`, `write_register` (TX yok) | "Writes armed" |
 | `write_tx` | + TX açabilen modlar (`mode: "tx"`, TX/PA register bitleri), 10 dk sonra biter | "Writes armed" + "TX / PA allowed" |
 
@@ -185,7 +185,7 @@ build/bin/linux-amd64/f5288cli dump -compare ../eval_board/regdump_poweron_2026-
 
 `make test` dört test takımını çalıştırır:
 
-- **C kütüphanesi**: Python referansından dışa aktarılan vektörlere karşı 8882 kontrol (çerçeveler, çözümleme, güvenlik, register'lar, faz yuvarlama, yazma yolu, kazanç, hüzme).
+- **C kütüphanesi**: Python referansından dışa aktarılan vektörlere karşı 8885 kontrol (çerçeveler, çözümleme, güvenlik, register'lar, faz yuvarlama, yazma yolu, kazanç, hüzme).
 - **`internal/ftdi`**:
   - bir okuma dizisi için Go'nun ürettiği MPSSE bayt akışı, `transport.py`'nin gönderdiğiyle bayt bayt karşılaştırılır;
   - pyftdi'nin açılış ve kapanış çağrı sırası birebir kontrol edilir;

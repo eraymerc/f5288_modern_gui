@@ -56,6 +56,7 @@ type App struct {
 	mdev        *lib.Dev   // second handle on the same chip for MCP calls (origin "mcp")
 	spiLog      []SpiFrame // last spiLogMax frames (f5288://spi-log)
 	mcp         mcpState   // see mcp.go
+	lastPhi     float64    // phi plane of the last PreviewSteer / Steer (live beam cut)
 	cfgPath     string     // persisted app config (TempCal), "" = not persisted
 
 	// injectable for tests
@@ -789,6 +790,9 @@ func (a *App) PreviewSteer(thetaDeg, phiDeg float64) (SteerPreview, error) {
 	if err != nil {
 		return SteerPreview{}, err
 	}
+	a.mu.Lock()
+	a.lastPhi = phiDeg
+	a.mu.Unlock()
 	arr := a.arr()
 	n := len(arr.X)
 	p := SteerPreview{ThetaDeg: thetaDeg, PhiDeg: phiDeg}
@@ -827,6 +831,9 @@ func (a *ops) Steer(pol, mode string, thetaDeg, phiDeg float64) ([]ChannelState,
 	if err != nil {
 		return nil, err
 	}
+	a.App.mu.Lock()
+	a.App.lastPhi = phiDeg
+	a.App.mu.Unlock()
 	var frames [][]byte
 	for ch := 1; ch <= len(a.arr().X); ch++ {
 		c, err := dev.GetChannel(p, ch, tx)

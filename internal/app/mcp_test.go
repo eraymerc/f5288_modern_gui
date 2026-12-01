@@ -112,7 +112,7 @@ func (tc *testClient) waitChanged(t *testing.T) {
 	}
 }
 
-var readToolSet = []string{"dump_registers", "get_channels", "get_register_info", "get_status",
+var readToolSet = []string{"dump_registers", "get_channels", "get_live_beam", "get_register_info", "get_status",
 	"preview_steer", "read_lut", "read_registers"}
 
 func contains(l []string, s string) bool {

@@ -114,6 +114,30 @@ export function arrayFactor(arr, phasesDeg, theta, phi, amps) {
   });
   return norm > 0 ? Math.hypot(re, im) / norm : 0;
 }
+/** |Σ w e^(jψ)| / n: relative to the ideal uniform full-gain array (1 = 0 dB), like f5288_array_gain_rel. */
+export function arrayGainRel(arr, phasesDeg, theta, phi, amps) {
+  const k = (2 * Math.PI * arr.freqGHz * 1e9) / C0 / 1e3;
+  const st = Math.sin(theta * D2R), u = st * Math.cos(phi * D2R), v = st * Math.sin(phi * D2R);
+  let re = 0, im = 0;
+  arr.elements.forEach((e, i) => {
+    const w = amps[i] ?? 0;
+    const ph = phasesDeg[i] * D2R + k * (e.xMm * u + e.yMm * v);
+    re += w * Math.cos(ph); im += w * Math.sin(ph);
+  });
+  return Math.hypot(re, im) / arr.elements.length;
+}
+/** LiveBeam pattern/peak from read-back codes, amplitudes (0 = disabled) - same rules as the Go backend. */
+export function liveBeamPattern(arr, codes, amps, phi) {
+  const q = codes.map(codeToDeg);
+  const db = (v) => (v <= 1e-4 ? -40 : Math.max(-40, 20 * Math.log10(v)));
+  const pattern = [];
+  for (let t = -90; t <= 90; t += 1) pattern.push({ thetaDeg: t, dB: Math.round(db(arrayGainRel(arr, q, t, phi, amps)) * 100) / 100 });
+  let best = -1, bestT = 0;
+  for (let i = 0; i <= 1800; i++) { const t = -90 + i / 10; const v = arrayGainRel(arr, q, t, phi, amps); if (v > best + 1e-9) { best = v; bestT = t; } }
+  let eb = -1, est = 0; // estimated angle: uniform amplitudes, prefer broadside on ties
+  for (let i = 0; i <= 1800; i++) { const t = -90 + i / 10; const v = arrayFactor(arr, q, t, phi); if (v > eb + 1e-6 || (v > eb - 1e-6 && Math.abs(t) < Math.abs(est))) { eb = v; est = t; } }
+  return { pattern, peakThetaDeg: Math.round(bestT * 10) / 10, peakDb: Math.round(db(best) * 100) / 100, estimatedThetaDeg: Math.round(est * 10) / 10 };
+}
 /** Full SteerPreview: pattern is the cut in the phi plane, theta -90..90 step 1 deg, dB floor -40. */
 export function previewSteer(arr, theta, phi) {
   const ideal = steerPhases(arr, theta, phi);

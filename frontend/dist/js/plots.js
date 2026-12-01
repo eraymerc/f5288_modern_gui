@@ -53,7 +53,8 @@ function line(g, x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2,
 // ---------------------------------------------------------------- polar
 /** Upper-half polar plot: theta -90..90 (0 = broadside, up), radius = dB above -40. */
 export function polarPattern(container, label) {
-  let data = null;
+  let data = null, live = null; // live: LiveBeam read back from the chip (solid --live line)
+  let show = { computed: true, live: true };
   const geo = (W, H) => {
     const R = Math.min(W / 2 - 34, H - 40);
     return { cx: W / 2, cy: H - 20, R };
@@ -81,16 +82,26 @@ export function polarPattern(container, label) {
     g.textAlign = "right"; g.fillText("−90°", cx - R - 6, cy + 4);
     g.textAlign = "left"; g.fillText("90°", cx + R + 6, cy + 4);
     g.textAlign = "center"; g.fillText("dB", cx, cy + 13);
-    if (!data) return;
+    const LP = show.live && live && live.pattern && live.pattern.length ? live.pattern : null;
+    if (LP) { // live beam from hardware: solid, own colour
+      g.beginPath();
+      LP.forEach((p, i) => { const [x, y] = pt(cx, cy, R, p.thetaDeg, p.dB); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.strokeStyle = css("--live"); g.lineWidth = 2.2; g.stroke();
+      const [lx, ly] = pt(cx, cy, R, live.peakThetaDeg, live.peakDb);
+      g.beginPath(); g.arc(lx, ly, 4.5, 0, 2 * Math.PI); g.fillStyle = css("--live"); g.fill();
+      g.lineWidth = 2; g.strokeStyle = css("--surface"); g.stroke();
+    }
+    if (!data || !show.computed) return;
     const P = data.pattern || [];
-    // pattern fill + line
+    // pattern fill + line (dashed while the live overlay is shown)
     g.beginPath();
     P.forEach((p, i) => { const [x, y] = pt(cx, cy, R, p.thetaDeg, p.dB); i ? g.lineTo(x, y) : g.moveTo(x, y); });
     g.lineTo(cx, cy); g.closePath();
-    g.globalAlpha = 0.12; g.fillStyle = css("--accent"); g.fill(); g.globalAlpha = 1;
+    g.globalAlpha = LP ? 0.05 : 0.12; g.fillStyle = css("--accent"); g.fill(); g.globalAlpha = 1;
     g.beginPath();
     P.forEach((p, i) => { const [x, y] = pt(cx, cy, R, p.thetaDeg, p.dB); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-    g.strokeStyle = css("--accent"); g.lineWidth = 2; g.stroke();
+    if (LP) g.setLineDash([6, 4]);
+    g.strokeStyle = css("--accent"); g.lineWidth = 2; g.stroke(); g.setLineDash([]);
     // commanded steering angle (dashed) and achieved peak (dot)
     const [sx, sy] = pt(cx, cy, R, data.thetaDeg, 0);
     g.setLineDash([4, 4]); g.strokeStyle = css("--text-2"); g.lineWidth = 1.2; line(g, cx, cy, sx, sy); g.setLineDash([]);
@@ -103,19 +114,22 @@ export function polarPattern(container, label) {
     const { cx, cy, R } = geo(W, H);
     if (my > cy || Math.hypot(mx - cx, my - cy) > R + 10) return null;
     const th = Math.round((Math.atan2(mx - cx, cy - my) * 180) / Math.PI);
-    const p = (data.pattern || []).find((q) => Math.round(q.thetaDeg) === th);
+    const cp = show.computed ? (data.pattern || []).find((q) => Math.round(q.thetaDeg) === th) : null;
+    const lp = show.live && live ? (live.pattern || []).find((q) => Math.round(q.thetaDeg) === th) : null;
+    const p = cp || lp;
     if (!p) return null;
     const [x, y] = pt(cx, cy, R, th, p.dB);
     g.strokeStyle = css("--text-3"); g.lineWidth = 1; line(g, cx, cy, ...pt(cx, cy, R, th, 0));
     g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fillStyle = css("--text"); g.fill();
-    return { x, y, html: `θ <span class="mono">${th}°</span> · <span class="mono">${p.dB.toFixed(1)} dB</span>` };
+    return { x, y, html: `θ <span class="mono">${th}°</span>` + (cp ? ` · <span class="mono">${cp.dB.toFixed(1)} dB</span>` : "") + (lp ? ` · live <span class="mono">${lp.dB.toFixed(1)} dB</span>` : "") };
   });
-  return { ...s, set(d) { data = d; s.redraw(); } };
+  return { ...s, set(d) { data = d; s.redraw(); }, setLive(l) { live = l; s.redraw(); }, setShow(v) { show = v; s.redraw(); } };
 }
 
 // ---------------------------------------------------------------- cartesian
 export function cartesianPattern(container, label) {
-  let data = null;
+  let data = null, live = null;
+  let show = { computed: true, live: true };
   const M = { l: 38, r: 12, t: 10, b: 26 };
   const X = (W, th) => M.l + ((th + 90) / 180) * (W - M.l - M.r);
   const Y = (H, db) => M.t + (-clampDb(db) / -FLOOR) * (H - M.t - M.b);
@@ -126,26 +140,37 @@ export function cartesianPattern(container, label) {
     g.textAlign = "center";
     for (let th = -90; th <= 90; th += 30) { const x = X(W, th); line(g, x, M.t, x, H - M.b); g.fillText(`${th}°`, x, H - 8); }
     g.save(); g.translate(10, M.t + (H - M.t - M.b) / 2); g.rotate(-Math.PI / 2); g.fillText("dB", 0, 0); g.restore();
-    if (!data) return;
+    const LP = show.live && live && live.pattern && live.pattern.length ? live.pattern : null;
+    if (LP) {
+      g.beginPath();
+      LP.forEach((p, i) => { const x = X(W, p.thetaDeg), y = Y(H, p.dB); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.strokeStyle = css("--live"); g.lineWidth = 2.2; g.stroke();
+      const lx = X(W, live.peakThetaDeg), ly = Y(H, live.peakDb);
+      g.beginPath(); g.arc(lx, ly, 4.5, 0, 2 * Math.PI); g.fillStyle = css("--live"); g.fill(); g.lineWidth = 2; g.strokeStyle = css("--surface"); g.stroke();
+    }
+    if (!data || !show.computed) return;
     const sx = X(W, data.thetaDeg);
     g.setLineDash([4, 4]); g.strokeStyle = css("--text-2"); g.lineWidth = 1.2; line(g, sx, M.t, sx, H - M.b); g.setLineDash([]);
     g.beginPath();
     (data.pattern || []).forEach((p, i) => { const x = X(W, p.thetaDeg), y = Y(H, p.dB); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-    g.strokeStyle = css("--accent"); g.lineWidth = 2; g.stroke();
+    if (LP) g.setLineDash([6, 4]);
+    g.strokeStyle = css("--accent"); g.lineWidth = 2; g.stroke(); g.setLineDash([]);
     const pk = (data.pattern || []).reduce((a, b) => (b.dB > a.dB ? b : a), { dB: -99 });
     const px = X(W, data.achievedThetaDeg), py = Y(H, pk.dB);
     g.beginPath(); g.arc(px, py, 4.5, 0, 2 * Math.PI); g.fillStyle = css("--accent"); g.fill(); g.lineWidth = 2; g.strokeStyle = css("--surface"); g.stroke();
   }, (g, W, H, mx) => {
     if (!data || mx < M.l || mx > W - M.r) return null;
     const th = Math.round(((mx - M.l) / (W - M.l - M.r)) * 180 - 90);
-    const p = (data.pattern || []).find((q) => Math.round(q.thetaDeg) === th);
+    const cp = show.computed ? (data.pattern || []).find((q) => Math.round(q.thetaDeg) === th) : null;
+    const lp = show.live && live ? (live.pattern || []).find((q) => Math.round(q.thetaDeg) === th) : null;
+    const p = cp || lp;
     if (!p) return null;
     const x = X(W, th), y = Y(H, p.dB);
     g.strokeStyle = css("--text-3"); g.lineWidth = 1; line(g, x, M.t, x, H - M.b);
     g.beginPath(); g.arc(x, y, 4, 0, 2 * Math.PI); g.fillStyle = css("--text"); g.fill();
-    return { x, y, html: `θ <span class="mono">${th}°</span> · <span class="mono">${p.dB.toFixed(1)} dB</span>` };
+    return { x, y, html: `θ <span class="mono">${th}°</span>` + (cp ? ` · <span class="mono">${cp.dB.toFixed(1)} dB</span>` : "") + (lp ? ` · live <span class="mono">${lp.dB.toFixed(1)} dB</span>` : "") };
   });
-  return { ...s, set(d) { data = d; s.redraw(); } };
+  return { ...s, set(d) { data = d; s.redraw(); }, setLive(l) { live = l; s.redraw(); }, setShow(v) { show = v; s.redraw(); } };
 }
 
 // ---------------------------------------------------------------- line chart

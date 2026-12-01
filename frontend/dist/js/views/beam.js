@@ -2,7 +2,7 @@
 // array-factor plots, Apply to hardware (Steer), array geometry, LUT builder
 // with fast-beam-step stepping.
 import { api, errMsg } from "../api.js";
-import { h, icon, clear, store, applyGating, lockBanner, seg, setLocalOff, toast, confirmDialog, fmt, hex } from "../ui.js";
+import { h, icon, clear, store, applyGating, lockBanner, seg, setLocalOff, toast, confirmDialog, fmt, hex, switchBtn } from "../ui.js";
 import { t } from "../i18n.js";
 import { polarPattern, cartesianPattern } from "../plots.js";
 import { defaultArray } from "../f5288.js";
@@ -15,6 +15,91 @@ const S = {
   lut: [], lutWritten: null, idx: 0, autoMs: 500, timer: 0,
 };
 let root = null, plots = [], seq = 0, offs = [], banner = null, stepping = false;
+
+// ---------------------------------------------------------------- live beam (read back from hardware)
+// Read-only (GetLiveBeam = LCL_REG_RD only). Auto-refresh only after WRITE frames
+// (UI or MCP), debounced 300 ms - reads never trigger a refresh, so no read loops.
+const LIVE = { on: false, pol: "V", data: null, err: "", busy: false };
+const WRITE_MODES = new Set(["LCL_REG_WR", "GBL_REG_WR", "LCL_LUT_WR", "GBL_LUT_WR", "LCL_FST_BM_STR", "GBL_FST_BM_STR"]);
+let liveBox = null, liveTimer = 0, thetaCtl = null, showSeg = null, legendBox = null;
+
+// "Show: Computed | Live | Both" - Live/Both need the live toggle; default when
+// live is switched on = the user's last explicit choice, else "live".
+const SHOW_KEY = "f5288.beamShow";
+const prefShow = () => { try { const v = localStorage.getItem(SHOW_KEY); return v === "live" || v === "both" || v === "computed" ? v : null; } catch { return null; } };
+const saveShow = (v) => { try { localStorage.setItem(SHOW_KEY, v); } catch { /* private mode */ } };
+let showMode = "computed";
+const effShow = () => (LIVE.on ? showMode : "computed");
+function applyShow() {
+  const v = effShow();
+  plots.forEach((p) => p.setShow && p.setShow({ computed: v !== "live", live: v !== "computed" }));
+  if (showSeg) {
+    showSeg.set(v);
+    [...showSeg.children].forEach((b, i) => {
+      const off = i > 0 && !LIVE.on;
+      b.disabled = off;
+      b.title = off ? t("bm.showNeedLive") : "";
+    });
+  }
+  if (legendBox) {
+    clear(legendBox);
+    if (v !== "live") legendBox.append(
+      h("span", h("span.swatch", { style: { background: "var(--accent)" } }), t("bm.lgPattern")),
+      h("span", h("span.swatch", { style: { background: "var(--text-2)", height: "2px" } }), t("bm.lgCmd")),
+      h("span", h("span.swatch", { style: { background: "var(--accent)", width: "8px", height: "8px", borderRadius: "50%" } }), t("bm.lgPeak")));
+    if (v !== "computed") legendBox.append(h("span", h("span.swatch", { style: { background: "var(--live)" } }), t("bm.lgLive")));
+  }
+}
+function setLiveOn(v) {
+  LIVE.on = v;
+  showMode = v ? prefShow() || "live" : "computed";
+  applyShow();
+  if (v) readLive(); else { clearTimeout(liveTimer); paintLive(); }
+}
+async function readLive() {
+  if (!LIVE.on || LIVE.busy || !store.status.connected) return;
+  LIVE.busy = true; renderLive();
+  try { LIVE.data = await api.getLiveBeam(LIVE.pol); LIVE.err = ""; } catch (e) { LIVE.data = null; LIVE.err = errMsg(e); }
+  LIVE.busy = false;
+  paintLive();
+}
+function paintLive() { plots.forEach((p) => p.setLive && p.setLive(LIVE.on ? LIVE.data : null)); renderLive(); }
+function onLiveFrame(f) {
+  if (!LIVE.on || !f || f.dir !== "tx" || f.blocked || !WRITE_MODES.has(f.mode)) return;
+  clearTimeout(liveTimer); liveTimer = setTimeout(readLive, 300);
+}
+function renderLive() {
+  if (!liveBox) return;
+  clear(liveBox);
+  const tog = switchBtn({ checked: LIVE.on, label: t("bm.live"), need: "conn", onChange: setLiveOn });
+  const polSeg = seg([{ value: "V", label: "V" }, { value: "H", label: "H" }], LIVE.pol, (v) => { LIVE.pol = v; polSeg.set(v); readLive(); }, { label: t("bm.pol"), size: "sm" });
+  const rd = h("button.btn.sm", { type: "button", "data-need": "conn", disabled: !LIVE.on || LIVE.busy }, icon("read"), t("bm.liveRead"));
+  rd.addEventListener("click", readLive);
+  const head = h("div.row.live-head", tog, polSeg, rd, h("span.small.faint", t("bm.liveSub")));
+  liveBox.append(head);
+  if (LIVE.on) {
+    const d = LIVE.data;
+    if (LIVE.err) liveBox.append(h("div.small", { style: { color: "var(--red)" } }, LIVE.err));
+    else if (d) {
+      if (!d.polEnabled) liveBox.append(h("div.hint", icon("info"), h("span", t("bm.livePolOff", { pol: d.pol }))));
+      const rows = d.phaseCodes.map((c, i) => h("tr" + (d.enabled[i] ? "" : ".off"),
+        h("td", `${d.pol}${i + 1}`), h("td", d.enabled[i] ? t("bm.liveOn") : t("bm.liveOff")),
+        h("td.num.mono", c), h("td.num.mono", fmt(c * 5.625, 3) + "°"), h("td.num.mono", fmt(d.gainDb[i], 1) + " dB")));
+      const copy = h("button.btn.sm", { type: "button", disabled: !d.polEnabled }, icon("copy"), t("bm.liveCopy"));
+      copy.addEventListener("click", () => { S.theta = d.estimatedThetaDeg; if (thetaCtl) thetaCtl.update(S.theta); preview(); });
+      liveBox.append(h("div.live-grid",
+        h("table.tbl", h("thead", h("tr", h("th", t("bm.ch")), h("th", ""), h("th.num", t("bm.code")), h("th.num", t("bm.phase")), h("th.num", t("bm.liveGain")))), h("tbody", rows)),
+        h("div.stack",
+          h("dl.kv",
+            h("dt", t("bm.mode")), h("dd", d.mode.toUpperCase()),
+            h("dt", t("bm.livePeak")), h("dd", d.polEnabled ? `θ ${fmt(d.peakThetaDeg, 1)}° · ${fmt(d.peakDb, 1)} dB` : "—"),
+            h("dt", t("bm.liveEst")), h("dd", `θ ${fmt(d.estimatedThetaDeg, 1)}°`),
+            h("dt", t("bm.liveAt")), h("dd", new Date(d.ts).toTimeString().slice(0, 8))),
+          h("div.row", copy, h("span.small.faint", t("bm.liveAuto"))))));
+    } else liveBox.append(h("div.small.faint", LIVE.busy ? "…" : t("bm.liveNone")));
+  }
+  applyGating(liveBox);
+}
 function refreshBanner() {
   if (!banner) return;
   const nb = lockBanner(S.mode === "tx" ? "tx" : "write");
@@ -52,7 +137,9 @@ function numSlider(sym, label, min, max, step, get, set) {
   r.addEventListener("input", () => { set(+r.value); n.value = r.value; preview(); });
   n.addEventListener("input", () => { const v = +n.value; if (Number.isFinite(v) && v >= min && v <= max) { set(v); r.value = v; preview(); } });
   n.addEventListener("change", () => { let v = Math.min(max, Math.max(min, +n.value || 0)); set(v); n.value = v; r.value = v; preview(); });
-  return h("div.inp-row", h("span.sym", { "aria-hidden": "true" }, sym), r, n);
+  const row = h("div.inp-row", h("span.sym", { "aria-hidden": "true" }, sym), r, n);
+  row.update = (v) => { r.value = v; n.value = v; };
+  return row;
 }
 function steerCard() {
   previewTable = h("tbody");
@@ -74,7 +161,7 @@ function steerCard() {
   return h("section.card", { "aria-labelledby": "steer-h" },
     h("div.card-head", h("h2#steer-h", t("bm.steering")), h("span.sub", t("bm.steeringSub"))),
     h("div.card-body.stack",
-      numSlider("θ", t("bm.theta"), -90, 90, 1, () => S.theta, (v) => (S.theta = v)),
+      (thetaCtl = numSlider("θ", t("bm.theta"), -90, 90, 1, () => S.theta, (v) => (S.theta = v))),
       numSlider("φ", t("bm.phi"), -180, 180, 1, () => S.phi, (v) => (S.phi = v)),
       h("div.row", h("span.small.muted", { style: { width: "86px" } }, t("bm.pol")), polSeg),
       h("div.row", h("span.small.muted", { style: { width: "86px" } }, t("bm.mode")), modeSeg),
@@ -94,13 +181,16 @@ function patternCard() {
   plots = [polarPattern(pp, t("bm.polarTitle")), cartesianPattern(cp, t("bm.cartTitle"))];
   function layoutPlots() { pp.style.display = S.view === "cart" ? "none" : ""; cp.style.display = S.view === "polar" ? "none" : ""; plots.forEach((p) => p.redraw()); }
   layoutPlots();
-  return h("section.card", { "aria-labelledby": "af-h" },
-    h("div.card-head", h("h2#af-h", t("bm.af")), h("span.sub", t("bm.afSub")), h("span.grow"), view),
-    h("div.card-body", box,
-      h("div.legend", { style: { marginTop: "8px" } },
-        h("span", h("span.swatch", { style: { background: "var(--accent)" } }), t("bm.lgPattern")),
-        h("span", h("span.swatch", { style: { background: "var(--text-2)", height: "2px" } }), t("bm.lgCmd")),
-        h("span", h("span.swatch", { style: { background: "var(--accent)", width: "8px", height: "8px", borderRadius: "50%" } }), t("bm.lgPeak")))));
+  showSeg = seg([{ value: "computed", label: t("bm.showComputed") }, { value: "live", label: t("bm.showLive") }, { value: "both", label: t("bm.both") }], effShow(),
+    (v) => { if (!LIVE.on) return; showMode = v; saveShow(v); applyShow(); }, { label: t("bm.show"), size: "sm" });
+  legendBox = h("div.legend", { style: { marginTop: "8px" } });
+  const card = h("section.card", { "aria-labelledby": "af-h" },
+    h("div.card-head", h("h2#af-h", t("bm.af")), h("span.sub", t("bm.afSub")), h("span.grow"),
+      h("span.small.muted.show-lbl", t("bm.show") + ":"), showSeg, view),
+    h("div.card-body", box, legendBox,
+      (liveBox = h("div.live-box"))));
+  applyShow();
+  return card;
 }
 
 // ---------------------------------------------------------------- geometry card
@@ -268,8 +358,14 @@ export function mount(page) {
     try { if (!S.arr) { S.arr = await api.getArray(); S.arrDraft = null; rerenderGeo(); } } catch (e) { toast(errMsg(e), "error"); }
     preview();
   })();
+  if (api.isMock && !LIVE.demo && new URLSearchParams(location.search).get("live")) { LIVE.demo = true; LIVE.on = true; showMode = prefShow() || "live"; applyShow(); } // demo hook (mock only)
   paintPreview();
+  renderLive();
+  if (LIVE.on) readLive();
   applyGating(root);
-  offs = [store.on("status", (s) => { if (!s.connected || !s.writesArmed || (S.mode === "tx" && !s.txAllowed)) stopAuto(); applyGating(root); })];
-  return () => { stopAuto(); offs.forEach((f) => f()); plots.forEach((p) => p.destroy()); plots = []; root = null; lutBox = stepBox = lutTable = previewTable = banner = null; };
+  offs = [store.on("status", (s) => { if (!s.connected || !s.writesArmed || (S.mode === "tx" && !s.txAllowed)) stopAuto(); applyGating(root); }),
+    api.on("spi:frame", onLiveFrame),
+    store.on("disconnected", () => { LIVE.data = null; paintLive(); }),
+    store.on("connected", () => { if (LIVE.on) readLive(); })];
+  return () => { stopAuto(); clearTimeout(liveTimer); offs.forEach((f) => f()); plots.forEach((p) => p.destroy()); plots = []; root = null; lutBox = stepBox = lutTable = previewTable = banner = liveBox = thetaCtl = showSeg = legendBox = null; };
 }

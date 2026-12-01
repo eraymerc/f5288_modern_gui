@@ -556,6 +556,21 @@ func ArrayFactor(a Array, codes [4]int, amp []float64, theta, phi float64) float
 	return float64(C.f5288_array_factor_codes(&c, &k[0], nil, C.float(theta), C.float(phi)))
 }
 
+// ArrayGainRel: |sum w e^(j psi)| / n for phase codes and linear amplitudes,
+// relative to the ideal uniform full-gain array (1.0 = 0 dB).
+func ArrayGainRel(a Array, codes [4]int, amp [4]float64, theta, phi float64) float64 {
+	c, err := a.toC()
+	if err != nil {
+		return 0
+	}
+	var ph, am [4]C.float
+	for i := range codes {
+		ph[i] = C.float(PhaseCodeToDeg(codes[i] & 63))
+		am[i] = C.float(amp[i])
+	}
+	return float64(C.f5288_array_gain_rel(&c, &ph[0], &am[0], C.float(theta), C.float(phi)))
+}
+
 // EstimateAngle: steering angle that maximises |AF| for the codes.
 func EstimateAngle(a Array, codes [4]int, phi, step float64) float64 {
 	c, err := a.toC()

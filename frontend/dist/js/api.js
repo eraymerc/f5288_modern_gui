@@ -134,6 +134,14 @@ export const api = {
     if (!skipConfirm) await confirmWrite(t("cfm.steer", { pol, mode: mode.toUpperCase(), th, ph }));
     return arr(await raw("Steer", pol, mode, +th, +ph));
   },
+  /** Read-only read-back of the current beam (LCL_REG_RD only). */
+  getLiveBeam: async (pol) => {
+    const r = await raw("GetLiveBeam", pol);
+    const a4 = (x) => { const v = arr(x); return [0, 1, 2, 3].map((i) => v[i]); };
+    return { pol: r?.pol || pol, mode: r?.mode || "rx", polEnabled: !!r?.polEnabled, enabled: a4(r?.enabled).map(Boolean),
+      phaseCodes: a4(r?.phaseCodes).map(int), gainCodes: a4(r?.gainCodes).map(int), gainDb: a4(r?.gainDb).map(Number),
+      pattern: arr(r?.pattern), peakThetaDeg: Number(r?.peakThetaDeg), peakDb: Number(r?.peakDb), estimatedThetaDeg: Number(r?.estimatedThetaDeg), ts: Number(r?.ts) || Date.now() };
+  },
   buildLut: async (angles) => arr(await raw("BuildLut", angles.map((a) => ({ thetaDeg: +a.thetaDeg, phiDeg: +a.phiDeg })))),
   async writeLut(pol, mode, entries) {
     await confirmWrite(t("cfm.lut", { n: entries.length, pol, mode: mode.toUpperCase() }));

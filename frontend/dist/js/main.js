@@ -310,7 +310,8 @@ async function boot() {
   try { store.status = api._noteStatus(await api.getStatus()); } catch (e) { toast(errMsg(e), "error"); }
   renderShell();
   await loadDevices();
-  // Dev/screenshot hooks (mock only): ?demo=1 connects + arms, ?demo=tx also allows TX, &mcp=<level> sets the AI level, ?log=1 opens the drawer.
+  // Dev/screenshot hooks (mock only): ?demo=1 connects + arms, ?demo=tx also allows TX, &mcp=<level> sets the AI level,
+// &live=<deg> steers V-pol to that angle and turns the Beam page's live overlay on, ?log=1 opens the drawer.
   if (api.isMock && params.get("demo")) {
     await api.connect(els.devSel.value || "mock");
     onStatus(await api.setWritesArmed(true));
@@ -318,6 +319,7 @@ async function boot() {
     store.emit("connected"); // let the open page re-read
     if (params.get("demo") === "tx") onStatus(await api.setTxAllowed(true));
     if (params.get("mcp")) onStatus(await api.setMcpLevel(params.get("mcp"))); // e.g. ?demo=tx&mcp=write_tx
+    if (params.get("live")) { await api.steer("V", "rx", +params.get("live"), 0); store.emit("connected"); } // ?demo=1&live=35#/beam
   }
   if (params.get("log") === "1") logOpen(true);
   if (api.isMock) window.__f5288 = { api, store }; // dev console / test handle (mock only)

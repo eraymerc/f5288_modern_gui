@@ -137,6 +137,22 @@ type SteerPreview struct {
 	AchievedThetaDeg float64        `json:"achievedThetaDeg"`
 }
 
+// LiveBeam: the beam the chip is set to right now (read back, read-only).
+type LiveBeam struct {
+	Pol               string         `json:"pol"`
+	Mode              string         `json:"mode"`
+	PolEnabled        bool           `json:"polEnabled"`
+	Enabled           []bool         `json:"enabled"`
+	PhaseCodes        []int          `json:"phaseCodes"`
+	GainCodes         []int          `json:"gainCodes"`
+	GainDb            []float64      `json:"gainDb"`
+	Pattern           []PatternPoint `json:"pattern"`
+	PeakThetaDeg      float64        `json:"peakThetaDeg"`
+	PeakDb            float64        `json:"peakDb"`
+	EstimatedThetaDeg float64        `json:"estimatedThetaDeg"`
+	Ts                float64        `json:"ts"`
+}
+
 type Angle struct {
 	ThetaDeg float64 `json:"thetaDeg"`
 	PhiDeg   float64 `json:"phiDeg"`

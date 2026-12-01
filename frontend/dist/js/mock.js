@@ -50,6 +50,7 @@ export function createMock(opts = {}) {
   powerOn();
   const lut = { V: { rx: new Map(), tx: new Map() }, H: { rx: new Map(), tx: new Map() } }; // idx -> [4 words]
   let arr = F.defaultArray();
+  let lastPhi = 0; // phi plane of the last PreviewSteer / Steer (live beam cut)
   let temp = 41.3;
   const status = () => clone({ ...st });
   const pushStatus = () => emit("status", status());
@@ -277,9 +278,27 @@ export function createMock(opts = {}) {
       arr = { freqGHz: +cfg.freqGHz, elements: cfg.elements.map((e) => ({ xMm: +e.xMm || 0, yMm: +e.yMm || 0 })) };
       return clone(arr);
     },
-    async PreviewSteer(theta, phi) { return F.previewSteer(arr, +theta, +phi); },
+    async PreviewSteer(theta, phi) { lastPhi = +phi || 0; return F.previewSteer(arr, +theta, +phi); },
+    async GetLiveBeam(pol) { // read-only: CTRL_CFG, VLUT/HLUT, the 4 SET registers of the current mode
+      needConn(); checkPol(pol); await sleep(25);
+      const ctrl = rawRead(0x00), lutv = rawRead(LUT_REG[pol]);
+      const mode = (ctrl >> (2 + POLN[pol])) & 1 ? "tx" : "rx";
+      const polEnabled = !!((ctrl >> POLN[pol]) & 1);
+      const enabled = [0, 1, 2, 3].map((i) => !!((lutv >> i) & 1));
+      const words = [1, 2, 3, 4].map((ch) => rawRead(setAddr(pol, ch, mode)));
+      const phaseCodes = words.map((w) => (mode === "tx" ? (w >> 10) & 63 : (w >> 8) & 63));
+      const gainCodes = words.map((w) => w & 255);
+      const gainDb = gainCodes.map((g) => F.gainDbForCode(mode, g));
+      const amps = gainDb.map((g, i) => (polEnabled && enabled[i] ? Math.pow(10, g / 20) : 0));
+      const lb = { pol, mode, polEnabled, enabled, phaseCodes, gainCodes, gainDb, pattern: [], peakThetaDeg: 0, peakDb: -40, estimatedThetaDeg: 0, ts: Date.now() };
+      const r = F.liveBeamPattern(arr, phaseCodes, amps, lastPhi);
+      lb.estimatedThetaDeg = r.estimatedThetaDeg;
+      if (polEnabled) Object.assign(lb, { pattern: r.pattern, peakThetaDeg: r.peakThetaDeg, peakDb: r.peakDb });
+      return lb;
+    },
     async Steer(pol, mode, theta, phi) {
       needConn(); checkPol(pol); await sleep(30);
+      lastPhi = +phi || 0;
       const p = F.previewSteer(arr, +theta, +phi);
       [1, 2, 3, 4].forEach((ch, i) => {
         const gc = regs.get(setAddr(pol, ch, mode)) & 255;

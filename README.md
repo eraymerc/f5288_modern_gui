@@ -38,7 +38,7 @@ The frontend (`frontend/dist`, plain JS) is described as it exists at the time o
 |---|---|
 | **Connection bar** | Device picker (FTDI serials plus "Mock"), Connect/Disconnect, CHIP_ID decoded (class / 26-28-39 GHz / revisions), address, link state, and the safety switches. |
 | **Channels** | Cards for V1–V4 and H1–H4: phase (degrees and 6-bit code, 5.625° LSB), gain (0 dB = max, negative = attenuation; datasheet Tables 5/7) and the channel's own enable (VLUT/HLUT bit, §8.2/8.3). Each polarization has its own enable and RX/TX switch (CTRL_CFG V_EN/H_EN, V_TRn/H_TRn). A channel is active only when both enables are on. |
-| **Beam steering** | θ/φ inputs with a live polar and Cartesian array-factor plot (`PreviewSteer`), computed from the editable array geometry (element positions in mm, frequency). "Apply to hardware" writes the four SET registers. The LUT builder makes an angle list (or a sweep), writes it with LCL_LUT_WR, and steps through it with fast beam steering, by hand or automatically. |
+| **Beam steering** | θ/φ inputs with a live polar and Cartesian array-factor plot (`PreviewSteer`), computed from the editable array geometry (element positions in mm, frequency). "Apply to hardware" writes the four SET registers. The LUT builder makes an angle list (or a sweep), writes it with LCL_LUT_WR, and steps through it with fast beam steering, by hand or automatically. **Live beam (hardware)** reads back the codes, enables and gains actually set in the chip (read-only) and draws that pattern as a solid line over the dashed preview, with peak / estimated angle and "Copy to preview"; it refreshes only after write frames (UI or AI). |
 | **Sensors** | Core temperature (datasheet 5.1.4) and TX power detectors (5.1.1/5.1.2), shown as tiles and in charts of the last N readings, with optional auto-refresh. Starting the ADC is a register write, so this needs **Writes armed**. |
 | **Registers (expert)** | All 114 registers: read / read all, search and filters (≠ default, RW, RO), field decode and field editor (gated), comparison with the recommended defaults, *Program defaults*, and CSV export in the same format as `dump_regs.py`. Comparing with a saved state is done in Profiles. |
 | **Profiles** | Save or load a JSON file of all RW registers plus the array geometry, with a diff view (profile vs. current read-back). Loading writes through the normal write path. |
@@ -77,7 +77,7 @@ Use the stdio entry above, not a "custom connector": custom connectors are reach
 | Level (set only in the GUI) | Tools | Also requires |
 |---|---|---|
 | `off` | server not listening | — |
-| `read` (default at every start) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `preview_steer`, `read_lut`, `get_register_info` | — |
+| `read` (default at every start) | `get_status`, `read_registers`, `dump_registers`, `get_channels`, `get_live_beam`, `preview_steer`, `read_lut`, `get_register_info` | — |
 | `write` | + `set_channel`, `set_polarization`, `steer_beam`, `build_and_write_lut`, `fast_beam_step`, `program_defaults`, `read_temperature`, `read_power_detectors`, `write_register` (no TX) | "Writes armed" |
 | `write_tx` | + TX-capable modes (`mode: "tx"`, TX/PA register bits), expires after 10 min | "Writes armed" + "TX / PA allowed" |
 
@@ -183,7 +183,7 @@ build/bin/linux-amd64/f5288cli dump -compare ../eval_board/regdump_poweron_2026-
 
 `make test` runs four suites:
 
-- **C library**: 8882 checks against vectors exported from the Python reference (frames, decode, safety, registers, phase rounding, write path, gain, beam).
+- **C library**: 8885 checks against vectors exported from the Python reference (frames, decode, safety, registers, phase rounding, write path, gain, beam).
 - **`internal/ftdi`**:
   - the Go MPSSE byte stream for a read sequence is compared, byte for byte, with what `transport.py` sends;
   - the exact pyftdi init and close call sequence is checked;

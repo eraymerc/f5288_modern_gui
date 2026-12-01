@@ -104,6 +104,26 @@ float f5288_array_factor(const f5288_array_t *a, const float phase_deg[F5288_BEA
     return sqrtf(re * re + im * im) / norm;
 }
 
+float f5288_array_gain_rel(const f5288_array_t *a, const float phase_deg[F5288_BEAM_MAX_EL],
+                           const float amp[F5288_BEAM_MAX_EL], float theta_deg, float phi_deg)
+{
+    uint8_t i;
+    float k_per_mm, st, u, v, re = 0, im = 0;
+    if (!check(a)) return 0.0f;
+    k_per_mm = (float)(2.0 * 3.141592653589793 * a->freq_hz / F5288_C0_MPS / 1e3);
+    st = sinf((float)(theta_deg * DEG2RAD));
+    u = st * cosf((float)(phi_deg * DEG2RAD));
+    v = st * sinf((float)(phi_deg * DEG2RAD));
+    for (i = 0; i < a->n; i++) {
+        float w = amp ? amp[i] : 1.0f;
+        float ph = (phase_deg[i] - a->offset_deg[i]) * (PI_F / 180.0f) +
+                   k_per_mm * (a->x_mm[i] * u + a->y_mm[i] * v);
+        re += w * cosf(ph);
+        im += w * sinf(ph);
+    }
+    return sqrtf(re * re + im * im) / (float)a->n;
+}
+
 float f5288_array_factor_codes(const f5288_array_t *a, const uint8_t codes[F5288_BEAM_MAX_EL],
                                const float amp[F5288_BEAM_MAX_EL], float theta_deg,
                                float phi_deg)

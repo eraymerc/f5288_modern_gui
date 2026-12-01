@@ -481,6 +481,16 @@ static void test_beam(void)
     CHECK(c[0] == 0 && c[1] == 48 && c[2] == 32 && c[3] == 16, "30 deg codes");
     CHECK(fabsf(f5288_array_factor(&a, ph, NULL, 30, 0) - 1.0f) < 1e-4f, "AF peak = 1");
     CHECK(f5288_array_factor(&a, ph, NULL, -30, 0) < 0.5f, "AF off-peak");
+    /* relative gain: ideal = 1, one element off = 3/4 (-2.5 dB), -6 dB on all = 1/2 */
+    {
+        float amp[4] = {1, 1, 1, 1};
+        CHECK(fabsf(f5288_array_gain_rel(&a, ph, amp, 30, 0) - 1.0f) < 1e-4f, "ideal rel gain");
+        amp[1] = 0;
+        CHECK(fabsf(f5288_array_gain_rel(&a, ph, amp, 30, 0) - 0.75f) < 1e-4f, "one off: %f",
+              (double)f5288_array_gain_rel(&a, ph, amp, 30, 0));
+        amp[0] = amp[1] = amp[2] = amp[3] = 0.5f;
+        CHECK(fabsf(f5288_array_gain_rel(&a, ph, amp, 30, 0) - 0.5f) < 1e-4f, "half amplitude");
+    }
     for (t = -60; t <= 60; t += 5) {
         float est;
         f5288_steer_codes(&a, (float)t, 0, c);

@@ -585,6 +585,14 @@ func (a *App) addReadTools(s *mcp.Server) {
 			}
 			return fmt.Sprintf("LUT %s ch%d [%d] = 0x%04X", in.Pol, in.Ch, in.Index, v.Value), v, nil
 		}))
+	mcp.AddTool(s, readTool("get_live_beam", "Read back the beam the chip is set to now (CTRL_CFG, VLUT/HLUT, SET registers; read-only) with its array-factor cut, peak and estimated angle."),
+		handle(a, "get_live_beam", false, func(_ context.Context, in pdArgs) (string, any, error) {
+			lb, err := o.GetLiveBeam(in.Pol)
+			if err != nil {
+				return "", nil, err
+			}
+			return liveSummary(lb), lb, nil
+		}))
 	mcp.AddTool(s, readTool("get_register_info", "Register definition: fields, access, recommended default, datasheet section."),
 		handle(a, "get_register_info", false, func(_ context.Context, in regInfoArgs) (string, any, error) {
 			var r *lib.Register

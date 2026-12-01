@@ -53,6 +53,13 @@ int f5288_steer_codes(const f5288_array_t *a, float theta_deg, float phi_deg,
  * (degrees) and linear amplitudes (NULL = all 1). */
 float f5288_array_factor(const f5288_array_t *a, const float phase_deg[F5288_BEAM_MAX_EL],
                          const float amp[F5288_BEAM_MAX_EL], float theta_deg, float phi_deg);
+/* |sum w_n e^(j psi_n)| / n: the field relative to the IDEAL array (all n
+ * elements at amplitude 1, in phase toward theta), so 1.0 = 0 dB and gain
+ * reductions or disabled elements (w = 0) lower it.  Used for the live beam
+ * read back from the chip (amplitude = 10^(gain_dB/20)). */
+float f5288_array_gain_rel(const f5288_array_t *a, const float phase_deg[F5288_BEAM_MAX_EL],
+                           const float amp[F5288_BEAM_MAX_EL], float theta_deg, float phi_deg);
+
 /* Same from phase codes. */
 float f5288_array_factor_codes(const f5288_array_t *a, const uint8_t codes[F5288_BEAM_MAX_EL],
                                const float amp[F5288_BEAM_MAX_EL], float theta_deg,

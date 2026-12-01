@@ -155,7 +155,7 @@ Uygulamanın MCP (yapay zekâ) yolu da burada biter: yazmaları aynı tek yazma 
 - **Register'lar:** 114 register'ın hepsi `registers.py` ile karşılaştırılır (offset, ad, varsayılan, okunabilirlik, yazılabilir maske, alan sayısı). Her register'ın alanları 16 biti tam olarak kaplamalıdır.
 - **Yazma yolu:** cihaz politikası sahte (mock) bir porta karşı test edilir: varsayılan kilit, yasaklı bitler, TX kapısı, tek onay, iptal, düzeltme bitlerinin korunması ve sensörlerin register'ları geri yüklemesi. Kazanç tabloları ve hüzme matematiği de kontrol edilir: 28 GHz'de λ/2, 30° için kodlar {0,48,32,16}, ters dönüşüm −60…60° aralığında 1,5° içinde.
 
-Şu anki sonuç: `f5288_lib tests: 8882 checks, 0 failed`.
+Şu anki sonuç: `f5288_lib tests: 8885 checks, 0 failed`.
 
 `make regen-check`, `f5288_regs_table.c` dosyasını `registers.py`'den yeniden üretip farkı kontrol eder. Böylece tablo zamanla kayamaz.
 

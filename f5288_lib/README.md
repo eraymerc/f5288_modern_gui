@@ -155,7 +155,7 @@ The Python implementation in `eval_board/` is hardware-verified. `tools/export_v
 - **Registers:** all 114 registers against `registers.py` (offset, name, default, readable, writable mask, field count), and the fields of each register must tile 16 bits exactly.
 - **Write path:** the device policy is tested against a mock port (locked by default, forbidden, TX gating, single confirm, cancel, correction bits kept, sensors restore registers). The gain tables and the beam math are also checked: λ/2 at 28 GHz, 30° gives codes {0,48,32,16}, and the inverse is within 1.5° for −60…60°.
 
-Current result: `f5288_lib tests: 8882 checks, 0 failed`.
+Current result: `f5288_lib tests: 8885 checks, 0 failed`.
 
 `make regen-check` regenerates `f5288_regs_table.c` from `registers.py` and diffs it, so the table cannot drift.
 

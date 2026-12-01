@@ -467,3 +467,13 @@ dialog.modal::backdrop { background: rgba(10, 14, 20, .45); }
 .ai-last.bad { color: var(--red); }
 .mcp-opt.tx span:first-of-type { color: var(--red); }
 .badge.mcp { background: var(--accent-weak); color: var(--accent); font-size: 10px; padding: 0 5px; }
+
+/* ---- live beam overlay (Beam page) --------------------------------------- */
+:root { --live: var(--s2); }
+.live-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.live-head { flex-wrap: wrap; gap: 10px; align-items: center; }
+.live-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.live-grid tr.off td { color: var(--text-3); }
+@media (max-width: 900px) { .live-grid { grid-template-columns: 1fr; } }
+
+.show-lbl { margin-right: -4px; }

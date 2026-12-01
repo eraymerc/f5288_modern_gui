@@ -171,3 +171,20 @@ Rules:
 - Event `mcp:call` → `{ tool, args, ok, error, ts }`.
 - (accepted 2026-12-01) MCP confirm-every-write prompt: event `mcp:confirm` → `{id, tool, args, summary, ts, timeoutSec}`;
   method `McpConfirm(id: string, ok: bool) → void`. Unanswered → rejected after `timeoutSec` (60).
+
+## Live beam from hardware (designer decision, 2026-12-01)
+- New type `LiveBeam { pol: "V"|"H", mode: "rx"|"tx", polEnabled: bool, enabled: bool[4], phaseCodes: int[4],
+  gainCodes: int[4], gainDb: number[4], pattern: PatternPoint[], peakThetaDeg: number, peakDb: number,
+  estimatedThetaDeg: number, ts: number }`.
+- `GetLiveBeam(pol) → LiveBeam`: **read-only** (LCL_REG_RD only: CTRL_CFG, VLUT/HLUT, the 4 SET registers of the
+  current mode). Pattern = array factor of the *actual* codes with the current `ArrayConfig`: phase from codes,
+  amplitude from gain dB, disabled channels (or polarization disabled) weight 0. Same cut/range/floor as
+  `PatternPoint` (φ-plane given by the last `phiDeg` used, default 0). `peakDb` is relative to the ideal
+  uniform full-gain array (0 dB = all 4 on at max gain, in phase toward the peak), so gain/disabled losses show.
+  `estimatedThetaDeg` from `f5288_estimate_angle`. Polarization off → `pattern: []`, note in UI.
+- MCP: new read tool `get_live_beam(pol)` (readOnlyHint), listed at every level.
+- UI (Beam page): a "Live beam (hardware)" toggle + V/H selector + "Read current beam" button. When on, the live
+  pattern is drawn on both plots as a solid line in its own colour, the preview stays dashed; a small table shows
+  the live codes per channel and peak/estimated angle and peak dB; a "Copy to preview" button sets θ/φ inputs to the
+  estimated angle. Auto-refresh (debounced ~300 ms) only after write/steer events (`spi:frame` with a write mode,
+  from UI or MCP), never after reads (no read loops). Works with the mock and the JS mock.
